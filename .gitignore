@@ -1,0 +1,13 @@
+# build artifacts
+daemon/dist/
+isobuild/out/
+*.log
+
+# test/lab images
+*.img
+*.img.*
+qemu/
+
+# editor/OS noise
+.vscode/
+.DS_Store

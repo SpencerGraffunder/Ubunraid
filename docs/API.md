@@ -1,0 +1,181 @@
+# Ubunraid HTTP API contract (v1 — FROZEN for UI work)
+
+Base: same origin as UI. JSON everywhere. All timestamps RFC3339. Sizes in
+bytes unless `*_pct` (0–100). All endpoints require auth session cookie unless
+listed public. `GET /api/*` are read-only; `POST/PATCH/DELETE` mutate.
+
+Errors: `{"error":{"code":"<stable_code>","message":"human"}}` + proper status.
+
+## Session & auth
+
+| Route | Method | Body | Notes |
+|---|---|---|---|
+| `/api/status` | GET | — | **public**: `{need_password:bool, insecure:bool, version}` — first-load bootstrap |
+| `/api/password` | POST | `{password}` | first-run set, or change (authed) |
+| `/api/login` | POST | `{user:"root", password}` | sets cookie; returns `{ok:true}`; 401 on bad |
+| `/api/logout` | POST | — | clears cookie |
+| `/api/me` | GET | — | `{user:"root", role:"admin"}` or 401 |
+
+## State snapshot (the page-data workhorse)
+
+`GET /api/state` → 200:
+
+```json
+{
+  "server_time": "2026-12-10T14:00:00Z",
+  "system": {
+    "hostname":"ubunraid","version":"0.1.0","mode":"ssd|usb","ip":["192.168.4.50"],
+    "kernel":"...","uptime_s":123,"cpu":{"model":"...","cores":8,"load1":0.4},
+    "mem":{"total_b":0,"used_b":0},"temp_c":42.0,"parity_active":false,
+    "update":{"available":false,"current":"0.1.0","latest":null}
+  },
+  "arrays":[{
+    "name":"array1","state":"started|stopped|degraded|missing",
+    "need_sync":true,"fs":"ext4",
+    "sizes":{"total_b":0,"used_b":0,"free_b":0},
+    "parity":[ {"slot":"parity","disk":{DISK}|null},
+               {"slot":"parity2","disk":{DISK}|null} ],
+    "disks":[ {"slot":1,"disk":{DISK}|null,"emulated":false} ],
+    "cache":{"mode":"none|devices|bootfree|devices+bootfree","devices":[{DISK}],
+             "bootfree":{"enabled":false,"offered":true,"size_b":0,"used_b":0},
+             "used_b":0,"free_b":0},
+    "op":{"action":"idle|sync|check|scrub|fix|rebuild|canceling",
+          "pct":0.0,"mbps":0,"eta_s":0,"errors":0,"repaired":0,"dry":false,
+          "started":null,"run_id":null},
+    "last_op":{"action":"sync","result":"ok|error|cancelled","duration_s":0,"at":"...","errors":0},
+    "mover":{"schedule":"daily","days":[0,1,2,3,4,5,6],"agedays":7,
+             "last":{"at":"...","moved_files":0,"moved_b":0,"result":"ok"}},
+    "history":[ {"at":"...","action":"check","result":"ok","duration_s":0,"errors":0} ]
+  }],
+  "shares":[{
+    "name":"media","array":"array1","used_b":0,
+    "comments":"","export":"auto|enabled|disabled","security":"public|private|secure",
+    "cache":"prefer|only|avoid|disable","alerting":false
+  }],
+  "devices":[{DEV}],
+  "notifications":[{N}],
+  "services":{"smb":{"installed":true,"running":true},"nfs":{"installed":false},
+              "docker":{"installed":true,"running":true,"containers":3,"running_containers":2},
+              "vm":{"installed":false,"domains":0},"ftp":{"installed":false}},
+  "settings_sections":["identification","display","access","web","smb","nfs",
+                       "share","disk","syslog","smtp","scheduler","network",
+                       "users","notifications","docker","vm","usb"]
+}
+```
+
+`{DISK}` (a physical disk, assigned or free):
+
+```json
+{
+  "id":"ata-WDC_WD80EFAX-...","dev":"/dev/sdf","transport":"sata|usb|nvme",
+  "removable":false,"rotational":true,"size_b":8000000000000,
+  "model":"WDC WD80EFAX","serial":"...","vendor":"...","fw":"...",
+  "temp_c":34.0,"smart":"PASSED|UNKNOWN|FAILED",
+  "fs":null|"ext4","mounted_on":null|"/mnt/array1/disk2","used_b":0,"free_b":0,
+  "flags":["spinning|spinstopped|foreign_fs|member_of:array2"],
+  "spin":"active|standby|sleep|unknown"
+}
+```
+
+`{DEV}` = candidate device (subset of DISK fields: id, dev, transport,
+removable, rotational, size_b, model, serial, fs, flags). A device is listed
+in `devices[]` when not currently an assigned member of any array.
+
+`{N}` notification: `{"id":"n-42","at":"...","level":"info|warn|error|alert",
+"category":"parity|disk|mover|system|update","subject":"...","description":"...",
+"ack":false}`
+
+## Arrays
+
+| Route | Body / notes |
+|---|---|
+| `POST /api/arrays` | `{name, fs, parity:[ids], disks:[ids], cache:{devices:[ids], bootfree:false, agedays:7}}` → 201 array object. Only valid while not started (a brand-new array always is). |
+| `PATCH /api/arrays/{name}` | change assignments/fs/cache while **stopped** |
+| `DELETE /api/arrays/{name}` | remove stopped array (config only, never wipes; `?wipe=none|quick` reserved) |
+| `POST /api/arrays/{name}/start` | `{format_missing:false}` → begins start sequence (async; watch SSE) |
+| `POST /api/arrays/{name}/stop` | async stop |
+| `POST /api/arrays/{name}/parity` | `{action:"sync|check|scrub|fix", dry:false, disk:null|1...}` fix/check dry-run via `dry:true`; 409 if op active |
+| `POST /api/arrays/{name}/parity/cancel` | graceful cancel |
+| `POST /api/arrays/{name}/rebuild` | `{slot:N, target_device_id:"..."}` snapraid rebuild onto blank disk |
+| `POST /api/arrays/{name}/mover/run` | run mover now (async) |
+
+## Shares
+
+`GET /api/shares` · `POST /api/shares {name,array,comments,export,security,cache}`
+· `PATCH /api/shares/{array}/{name}` · `DELETE /api/shares/{array}/{name}`
+(delete asks `{purge_data:false}`). Share names unique across arrays
+(`409 share_name_taken`).
+
+## Disks
+
+- `POST /api/disks/identify` `{id, on:true|false}` (LED blink where supported)
+- `POST /api/disks/smart` `{id, test:"short|long"}`
+- `GET /api/disks/{id}/smart` → full smartctl json (best-effort passthrough)
+- `POST /api/disks/spindown` `{id, minutes:0}` (0 = cancel)
+
+## Settings sections
+
+`GET /api/settings/{section}` and `PUT /api/settings/{section}` (full section
+replace; unknown keys rejected). Sections (v1 fields):
+
+- `identification`: `{hostname, comment, dns:{mode:"auto|manual",servers:[]}, timezone, locale, workgroup}`
+- `display`: `{theme:"dark", date_format, temperature_unit:"c|f", default_page}`
+- `access`: `{smb:{enabled,workgroup,extras,security:"user" },...}` — SMB and NFS get own sections; `access` holds `{ssh:{enabled,root:"no|prohibit-password"}, web:{port_http:80,port_https:0,https_enabled:false}}`
+- `smb`: `{enabled, workgroup, min_protocol, max_protocol, guest_ok, enable_homes, extras:"raw smb.conf snippet"}`
+- `nfs`: `{enabled, mountd_port, statd_port, locked:false, nfsv3:true, nfsv4:true, security:"sys"}`
+- `share` (defaults for new shares): `{export, security, cache, enabledisk, include_hidden}`
+- `disk`: `{default_fs:"ext4", spinup_groups, spindown_hours:0, enable_writecache, enable_trim, tcpdump:false, max_open_files}`
+- `syslog`: `{retention_days, rotate_size_mb, remote_syslog:"", syslog_tcp:false}`
+- `smtp`: `{enabled, host, port, user, password, from, tls}` (stored 0600)
+- `scheduler`: `{parity_check:{month:"1|2|...|12",day:1..28,hour:0,priority:"normal"}, parity_scrub:{...}, mover:{...}, history_retention_days}`
+- `network`: `{interfaces:[{name, dhcp, addr, gw, dns:[...] }], hostname}` — write generates netplan + `netplan apply`
+- `users`: `{users:[{name, role:"user|admin", smb:true, expires, ssh_keys:[]}]}` CRUD via `PUT` whole list
+- `notifications`: `{ack_threshold:"info", webhook_url:"", discord_webhook:"", telegram:"", smtp_use:false, parity_summary:true, alerts:{temp_warn:55, temp_crit:65, fill_warn:90}}`
+- `usb`: `{mode:"auto|usb|ssd", measures:{journald_volatile:true, log_tmpfs:true, zram:true, batched_state:true}}` (read-only view when auto)
+- `docker`: `{enabled, disk_image_path, host_access:true, compose_dirs:[]}`
+- `vm`: `{enabled, default_image_dir, default_iso_dir, bridge:"br0"}`
+
+## Devices & system
+
+- `GET /api/devices` → fresh `{DEV}[]` (state also embeds a cached copy)
+- `GET /api/system` → `{processes:[{pid,user,cpu,mem,cmd}], disk_queue, shares_usage:[...]}` (Processes page)
+- `GET /api/logs/{name}?tail=500` — names: `syslog` (journal), `dmesg`,
+  `ubunraid`, `snapraid:<array>`, `smb`, `nfs`, `mover:<array>` → `{lines:[...]}`
+- `GET /api/sysinfo` → `{pci:[...], usb:[...], nvme:[...], cpu_flags, dmidecode}` (raw-ish tables for Info page)
+- `GET /api/search?q=` → `{hits:[{page,label,href}]}` (client mostly local; server for arrays/shares/containers)
+- `POST /api/system/{reboot|shutdown|powerdown}`
+- `POST /api/backup/export` → zip of config (streamed). `POST /api/backup/import` multipart zip.
+- `GET /api/diagnostics` → streamed tar.gz (logs + configs, sanitized).
+
+## Docker / VM (honest capability)
+
+- `GET /api/docker/summary` · `GET /api/docker/containers` ·
+  `POST /api/docker/containers/{id}/{start|stop|restart|remove}` ·
+  `GET /api/docker/containers/{id}/logs?tail=200&follow=1` (follow = SSE) ·
+  `POST /api/docker/install` (async apt job → SSE `job`) ·
+  `POST /api/docker/apps` (create container from form) ·
+  `GET /api/docker/apps` (saved app configs). `503 not_installed` when absent.
+- `GET /api/vm/domains`, `POST /api/vm/domains/{name}/{start|stop|shutdown}`,
+  `POST /api/vm/install` (apt libvirt), `POST /api/vm/domains` (XML-lite create
+  — v1 stub: 501 with message).
+
+## SSE stream — `GET /api/events`
+
+`text/event-stream`; events (JSON payloads):
+
+| event | payload |
+|---|---|
+| `hello` | `{server_time}` |
+| `state` | full `GET /api/state` snapshot, ≤2/s after dirty, ≥3 s between |
+| `parity` | `{array,action,pct,mbps,eta_s,errors,run_id}` — up to 5/s (progress bar smoothness) |
+| `op` | `{array, kind:"started|finished|error", ...}` toast + log row |
+| `notify` | one `{N}` object |
+| `disk` | `{id, event:"added|removed|temp|smart"}` (debounces full refresh) |
+| `job` | `{id,label,step,pct}` (apt installs, mover runs, rebuilds) |
+
+Client keeps last snapshot; on gap/`retry` does `GET /api/state`.
+
+## Reserved for M2+ (do NOT build UI flows yet, stub links allowed)
+
+`/api/update*` (OTA), `/api/encript*` (disk encryption), `/api/ap*` (wireless),
+`/api/wol`, `/api/vpn`, `apikey` CRUD, FTP settings writes.
