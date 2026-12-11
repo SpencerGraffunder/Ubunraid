@@ -25,7 +25,7 @@ func (m *Manager) ApplyExports(ctx context.Context) error {
 			continue
 		}
 		rt := m.RT(s.Array)
-		if rt.State != "started" {
+		if rt.state() != "started" {
 			continue
 		}
 		path := paths.ArrayPool(s.Array) + "/" + s.Name
@@ -34,7 +34,10 @@ func (m *Manager) ApplyExports(ctx context.Context) error {
 		}
 		smb.WriteString(smbStanza(s))
 		if s.Security != "private" {
-			nfs.WriteString(fmt.Sprintf("%s *(rw,sync,no_subtree_check,root_squash)\n", path))
+			// /etc/exports separates fields on whitespace: a share name
+			// with a space (legal in the share regex) must be octal-escaped
+			// or the export line silently targets the wrong path.
+			nfs.WriteString(fmt.Sprintf("%s *(rw,sync,no_subtree_check,root_squash)\n", nfsEscape(path)))
 		}
 	}
 
@@ -62,6 +65,15 @@ func (m *Manager) ApplyExports(ctx context.Context) error {
 		_ = m.Exec.SystemEffect(ctx, "exportfs", "-ra")
 	}
 	return nil
+}
+
+func nfsEscape(p string) string {
+	// man exports: whitespace and backslash in path names must be octal-
+	// escaped; backslash itself first so the escapes are not re-escaped.
+	p = strings.ReplaceAll(p, `\`, `\134`)
+	p = strings.ReplaceAll(p, " ", `\040`)
+	p = strings.ReplaceAll(p, "\t", `\011`)
+	return strings.ReplaceAll(p, "\n", `\012`)
 }
 
 func smbStanza(s *model.Share) string {

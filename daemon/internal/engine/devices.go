@@ -14,40 +14,40 @@ import (
 
 // Device is a whole block device with stable identity.
 type Device struct {
-	ID          string `json:"id"`
-	Dev         string `json:"dev"`
-	Transport   string `json:"transport"`
-	Removable   bool   `json:"removable"`
-	Rotational  bool   `json:"rotational"`
-	SizeB       int64  `json:"size_b"`
-	Model       string `json:"model"`
-	Serial      string `json:"serial"`
-	Vendor      string `json:"vendor"`
-	FW          string `json:"fw"`
-	FSType      string   `json:"fs"`
-	Mountpoint  string   `json:"mounted_on"`
-	Label       string   `json:"label"`
-	UsedB       int64    `json:"used_b"`
-	Flags       []string `json:"flags,omitempty"`
-	TempC       *float64 `json:"temp_c,omitempty"`
-	SMART       string   `json:"smart"`
-	SMARTChecked string  `json:"smart_checked,omitempty"`
+	ID           string   `json:"id"`
+	Dev          string   `json:"dev"`
+	Transport    string   `json:"transport"`
+	Removable    bool     `json:"removable"`
+	Rotational   bool     `json:"rotational"`
+	SizeB        int64    `json:"size_b"`
+	Model        string   `json:"model"`
+	Serial       string   `json:"serial"`
+	Vendor       string   `json:"vendor"`
+	FW           string   `json:"fw"`
+	FSType       string   `json:"fs"`
+	Mountpoint   string   `json:"mounted_on"`
+	Label        string   `json:"label"`
+	UsedB        int64    `json:"used_b"`
+	Flags        []string `json:"flags,omitempty"`
+	TempC        *float64 `json:"temp_c,omitempty"`
+	SMART        string   `json:"smart"`
+	SMARTChecked string   `json:"smart_checked,omitempty"`
 }
 
 type lsblkDevice struct {
-	Name       string `json:"name"`
-	Path       string `json:"path"`
-	Type       string `json:"type"`
-	Size       int64  `json:"size"`
-	Model      string `json:"model"`
-	Serial     string `json:"serial"`
-	Vendor     string `json:"vendor"`
-	Rev        string `json:"rev"`
-	Transport  string `json:"tran"`
-	Rota       bool   `json:"rota"`
-	Mountpoint string `json:"mountpoint"`
-	FSType     string `json:"fstype"`
-	Label      string `json:"label"`
+	Name       string        `json:"name"`
+	Path       string        `json:"path"`
+	Type       string        `json:"type"`
+	Size       int64         `json:"size"`
+	Model      string        `json:"model"`
+	Serial     string        `json:"serial"`
+	Vendor     string        `json:"vendor"`
+	Rev        string        `json:"rev"`
+	Transport  string        `json:"tran"`
+	Rota       bool          `json:"rota"`
+	Mountpoint string        `json:"mountpoint"`
+	FSType     string        `json:"fstype"`
+	Label      string        `json:"label"`
 	Children   []lsblkDevice `json:"children"`
 }
 
@@ -58,7 +58,9 @@ func (e *Exec) Scan(ctx context.Context) ([]Device, error) {
 	if err != nil {
 		return nil, err
 	}
-	var root struct{ BlockDevices []lsblkDevice `json:"blockdevices"` }
+	var root struct {
+		BlockDevices []lsblkDevice `json:"blockdevices"`
+	}
 	if err := json.Unmarshal([]byte(out), &root); err != nil {
 		return nil, fmt.Errorf("lsblk parse: %w", err)
 	}
@@ -76,7 +78,7 @@ func (e *Exec) Scan(ctx context.Context) ([]Device, error) {
 			SizeB: b.Size, Model: strings.TrimSpace(b.Model),
 			Serial: strings.TrimSpace(b.Serial), Vendor: strings.TrimSpace(b.Vendor),
 			FW: strings.TrimSpace(b.Rev), FSType: b.FSType, Mountpoint: b.Mountpoint,
-			Label: strings.TrimSpace(b.Label),
+			Label:     strings.TrimSpace(b.Label),
 			Transport: b.Transport, Rotational: b.Rota,
 			Removable: sysBool(filepath.Join("/sys/block", b.Name, "removable")),
 		}

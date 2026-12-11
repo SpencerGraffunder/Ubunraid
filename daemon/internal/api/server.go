@@ -4,6 +4,7 @@ package api
 import (
 	"compress/gzip"
 	"encoding/json"
+	"fmt"
 	"io"
 	"io/fs"
 	"net/http"
@@ -17,19 +18,42 @@ import (
 )
 
 type Server struct {
-	App *app.App
-	mux *http.ServeMux
+	App   *app.App
+	mux   *http.ServeMux
+	guard *loginGuard
 }
 
 func New(a *app.App) *Server {
-	s := &Server{App: a}
+	s := &Server{App: a, guard: newLoginGuard()}
 	s.routes()
 	return s
 }
 
-func (s *Server) Handler() http.Handler { return gzipMw(s.mwAuth(s.mux)) }
+func (s *Server) Handler() http.Handler { return s.mwHeaders(gzipMw(s.mwAuth(s.mux))) }
 
 // ---------- middleware ----------
+
+// mwHeaders is defense-in-depth for an admin UI served over plain HTTP on a
+// LAN: with 60+ innerHTML templates in the SPA, a single missed esc() (device
+// serials are attacker-pluggable) must not be able to load remote code or
+// frame-click the admin. API payloads are auth-bound and must never be
+// cached by any shared/browser cache.
+func (s *Server) mwHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy",
+			"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "+
+				"img-src 'self' data:; connect-src 'self'; font-src 'self'; "+
+				"object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "same-origin")
+		if r.URL.Path == "/api" || strings.HasPrefix(r.URL.Path, "/api/") {
+			h.Set("Cache-Control", "no-store")
+		}
+		next.ServeHTTP(w, r)
+	})
+}
 
 func (s *Server) mwAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -122,6 +146,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /api/arrays/{name}/parity", s.hParity)
 	m.HandleFunc("POST /api/arrays/{name}/parity/cancel", s.hParityCancel)
 	m.HandleFunc("POST /api/arrays/{name}/rebuild", s.hRebuild)
+	m.HandleFunc("POST /api/arrays/{name}/cache/replace", s.hCacheReplace)
 	m.HandleFunc("POST /api/arrays/{name}/mover/run", s.hMoverRun)
 
 	m.HandleFunc("GET /api/shares", s.hShares)
@@ -143,6 +168,9 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /api/system/{action}", s.hPower)
 	m.HandleFunc("POST /api/notifications/ack", s.hAckNotif)
 	m.HandleFunc("GET /api/backup/export", s.hBackupExport)
+	// API.md documents the export as POST (the SPA downloads via POST form);
+	// keep GET for browsers/curl too
+	m.HandleFunc("POST /api/backup/export", s.hBackupExport)
 	m.HandleFunc("POST /api/backup/import", s.hBackupImport)
 	m.HandleFunc("GET /api/diagnostics", s.hDiagnostics)
 
@@ -242,19 +270,31 @@ func (s *Server) hLogin(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 403, "password_setup_required", "no password configured")
 		return
 	}
+	ip := loginIP(r)
+	release, wait := s.guard.acquire(ip)
+	if release == nil {
+		w.Header().Set("Retry-After", fmt.Sprint(int(wait.Seconds())+1))
+		writeErr(w, http.StatusTooManyRequests, "try_later", "too many login attempts; wait")
+		return
+	}
 	var body struct {
 		User     string `json:"user"`
 		Password string `json:"password"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&body); err != nil {
+		release()
 		writeErr(w, 400, "bad_json", err.Error())
 		return
 	}
 	if !s.App.Auth.Check(orRoot(body.User), body.Password) {
+		s.guard.failure(ip)
+		release()
 		time.Sleep(600 * time.Millisecond) // slow down brute force
 		writeErr(w, 401, "bad_credentials", "invalid credentials")
 		return
 	}
+	s.guard.success(ip)
+	release()
 	s.setSession(w)
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
@@ -285,10 +325,18 @@ func (s *Server) hMe(w http.ResponseWriter, r *http.Request) {
 func (s *Server) hPassword(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Password         string `json:"password"`
+		CurrentPassword  string `json:"current_password"`
 		AllowUnprotected bool   `json:"allow_unprotected"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&body); err != nil {
 		writeErr(w, 400, "bad_json", err.Error())
+		return
+	}
+	// Once a credential exists, changing it must prove knowledge of it: a
+	// hijacked-but-authenticated browser session (XSS, leftover tab) must not
+	// be able to lock the owner out by taking over the account.
+	if s.App.Auth.IsSet() && !s.App.Auth.Check("root", body.CurrentPassword) {
+		writeErr(w, 403, "current_password_required", "current password is incorrect")
 		return
 	}
 	if body.Password == "" && !body.AllowUnprotected {
@@ -354,10 +402,22 @@ func (s *Server) hEvents(w http.ResponseWriter, r *http.Request) {
 	}
 
 	lastState := time.Now()
+	pendingState := false
+	var trail <-chan time.Time
 	for {
 		select {
 		case <-r.Context().Done():
 			return
+		case <-trail:
+			// trailing edge of the coalescer: the DROPPED event was possibly
+			// the last change, so emit one final snapshot instead of leaving
+			// the client stale until the next unrelated event.
+			trail = nil
+			pendingState = false
+			if err := send("state", s.App.Snapshot()); err != nil {
+				return
+			}
+			lastState = time.Now()
 		case ev, ok := <-sub.Ch:
 			if !ok {
 				return
@@ -365,7 +425,11 @@ func (s *Server) hEvents(w http.ResponseWriter, r *http.Request) {
 			switch ev.Topic {
 			case "state":
 				if time.Since(lastState) < 1500*time.Millisecond {
-					continue // coalesce; client resyncs on next
+					if !pendingState {
+						pendingState = true
+						trail = time.After(1600 * time.Millisecond)
+					}
+					continue // coalesced; trailing timer guarantees delivery
 				}
 				lastState = time.Now()
 				if err := send("state", s.App.Snapshot()); err != nil {

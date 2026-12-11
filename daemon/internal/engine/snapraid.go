@@ -79,9 +79,9 @@ type OpEvent struct {
 }
 
 var (
-	rePct   = regexp.MustCompile(`(\d+(?:\.\d+)?)\s*%`)
-	reSize  = regexp.MustCompile(`([\d.]+)\s*(PiB|TiB|GiB|MiB|KiB|B|PB|TB|GB|MB|KB)\b`)
-	reErrs  = regexp.MustCompile(`(?i)(\d+)(?:\s+\w+){0,2}\s+errors?\b`)
+	rePct  = regexp.MustCompile(`(\d+(?:\.\d+)?)\s*%`)
+	reSize = regexp.MustCompile(`([\d.]+)\s*(PiB|TiB|GiB|MiB|KiB|B|PB|TB|GB|MB|KB)\b`)
+	reErrs = regexp.MustCompile(`(?i)(\d+)(?:\s+\w+){0,2}\s+errors?\b`)
 )
 
 // ParseProgressLine extracts pct, accessed-MB and error counts from a

@@ -21,3 +21,7 @@ func newStatfs(path string) *statfsT {
 		Bavail: int64(st.Bavail),
 	}
 }
+
+// MountHealthy reports whether a mount is actually serving IO — a detached
+// device leaves an EIO mount that still shows up in /proc/mounts.
+func MountHealthy(path string) bool { return newStatfs(path) != nil }

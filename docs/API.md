@@ -191,3 +191,61 @@ Client keeps last snapshot; on gap/`retry` does `GET /api/state`.
   `POST /api/vm/install` — is live.
 - Unknown `/api/*` paths always answer with the JSON error envelope
   (`404 not_found`), never the SPA fallback HTML.
+
+### Addenda (2026-12-11, hardening pass — additive, backward compatible)
+
+- `POST /api/password` and `POST /api/users/root/password` additionally
+  accept `current_password`; once a credential exists it is REQUIRED
+  (`403 current_password_required` otherwise; first-run setup is exempt).
+  Rotating the password revokes every issued session; the acting browser
+  receives a fresh cookie in the response.
+- `POST /api/login` enforces a per-IP lockout: repeated failures yield
+  `429 try_later` with `Retry-After` (parallel attempts while a
+  verification is in flight are also `429`).
+- Every response carries `Content-Security-Policy` (`default-src 'self'`,
+  `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: DENY`; all `/api/*` responses are `Cache-Control:
+  no-store`.
+- Missing-member semantics: `POST /api/arrays/{name}/start` accepts
+  `allow_missing` → array boots `degraded` with `emulated: true` slots in
+  the snapshot; a degraded array accepts only `rebuild` as parity action
+  (`sync`/`check`/`scrub` are refused to protect parity).
+- `cache.missing` in `/api/state` is true when a configured cache device
+  is absent **or its mount is IO-dead** (detached device whose mount
+  survived as EIO).
+- `POST /api/arrays/{name}/rebuild` accepts `target_device_id` (assign +
+  format a spare, then parity-restore onto it);
+  `POST /api/arrays/{name}/cache/replace {device_id}` is live (format a
+  spare into the dead cache slot; data not parity-protected by design).
+
+## Implementation status notes (2026-12-11, hardening pass 2 — additive, backward compatible)
+
+- Mover is an operation now: `POST /api/arrays/{name}/mover` still answers
+  `202` immediately, but the run reserves the array op slot — parity
+  actions during a move answer `409 busy` — and a move that relocated
+  files sets `need_sync` on the array.
+- Destructive-op guard: format-on-start and rebuild-with-target refuse a
+  device that is the install disk or hosts any mounted partition outside
+  `/mnt/.ubunraid` (`op_failed` message contains `refusing to format`).
+- Backup export is `tar.gz` delivered as JSON field `archive` (the frozen
+  `zip` wording above describes intent, not the wire format);
+  `GET /api/backup/export` is accepted in addition to `POST`. Secrets
+  (`smtp.password`, webhook URLs, ssh keys) export as `[redacted]`.
+- Backup import stages the archive, parses + validates the candidate
+  `config.json` (names, device ids, array/share cross-refs) and only then
+  swaps it in: an invalid or hostile archive answers `bad_config` and the
+  live config is untouched.
+- `POST /api/notifications/ack` accepts optional `{"id": "n-12"}` to ack a
+  single notification; absent or `"*"` acks all.
+- Log channels are per array: `GET /api/logs/snapraid:<array>` returns
+  that array's parity log only (alias of channel `parity:<array>`);
+  `mover:<array>` likewise.
+- `PUT /api/settings/{section}` changes service state (sshd, smbd,
+  nfs-server) only when the submitted JSON explicitly carries the
+  `enabled` key — partial payloads no longer disable services.
+- `POST /api/users/{user}/password`: for `root` this endpoint enforces the
+  same `current_password` rule as `/api/password`
+  (`403 current_password_required`) and the ≥6-char minimum; Samba user
+  names are validated.
+- `GET /api/diagnostics` bundles the config redacted exactly like the
+  backup export.

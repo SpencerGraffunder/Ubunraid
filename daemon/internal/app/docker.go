@@ -77,12 +77,12 @@ func (a *App) DockerContainers() ([]DockerContainer, error) {
 		return nil, err
 	}
 	var raw []struct {
-		ID      string `json:"Id"`
+		ID      string   `json:"Id"`
 		Names   []string `json:"Names"`
-		Image   string `json:"Image"`
-		State   string `json:"State"`
-		Status  string `json:"Status"`
-		Created string `json:"Created"`
+		Image   string   `json:"Image"`
+		State   string   `json:"State"`
+		Status  string   `json:"Status"`
+		Created string   `json:"Created"`
 		Ports   []struct {
 			IP          string `json:"IP"`
 			PrivatePort uint16 `json:"PrivatePort"`

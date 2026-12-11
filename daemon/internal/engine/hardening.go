@@ -14,10 +14,10 @@ import (
 )
 
 type Measure struct {
-	Key      string `json:"key"`
-	Enabled  bool   `json:"enabled"`   // active right now
-	Desired  bool   `json:"desired"`   // per settings.usb.measures
-	Note     string `json:"note"`
+	Key     string `json:"key"`
+	Enabled bool   `json:"enabled"` // active right now
+	Desired bool   `json:"desired"` // per settings.usb.measures
+	Note    string `json:"note"`
 }
 
 const (

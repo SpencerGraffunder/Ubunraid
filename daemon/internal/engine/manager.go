@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"syscall"
@@ -51,17 +52,63 @@ type MoverRec struct {
 }
 
 type ArrayRT struct {
-	mu       sync.Mutex
-	State    string             // stopped|starting|started|stopping|missing|degraded
-	NeedSync bool
-	Members  map[string]string  // slot -> /dev path (current mount backing)
-	Op       *OpState
-	LastOp   *HistRec  `json:"last_op"`
+	mu        sync.Mutex
+	State     string // stopped|starting|started|stopping|missing|degraded
+	NeedSync  bool
+	Members   map[string]string // slot -> /dev path (current mount backing)
+	Missing   map[string]bool   // slot -> true while the member device is absent
+	Op        *OpState
+	LastOp    *HistRec `json:"last_op"`
 	MoverLast *MoverRec
-	History  []HistRec
+	History   []HistRec
 	LastError string
-	proc *exec.Cmd // running snapraid child (cancel via SIGINT)
-	opCancel context.CancelFunc
+	proc      *exec.Cmd // running snapraid child (cancel via SIGINT)
+	opCancel  context.CancelFunc
+}
+
+// MissingSlots returns the data/parity/cache slots currently absent.
+func (rt *ArrayRT) MissingSlots() []string {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	out := make([]string, 0, len(rt.Missing))
+	for k := range rt.Missing {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// MarkMissing records a lost slot; reports whether this is the first
+// transition (so callers notify exactly once).
+func (rt *ArrayRT) MarkMissing(slot string) bool {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	if rt.Missing == nil {
+		rt.Missing = map[string]bool{}
+	}
+	if rt.Missing[slot] {
+		return false
+	}
+	rt.Missing[slot] = true
+	return true
+}
+
+// ClearMissing forgets a lost slot (member came back or was replaced); an
+// otherwise-complete array leaves degraded state.
+func (rt *ArrayRT) ClearMissing(slot string) {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	if rt.Missing == nil || !rt.Missing[slot] {
+		return
+	}
+	delete(rt.Missing, slot)
+	any := false
+	for range rt.Missing {
+		any = true
+	}
+	if !any && rt.State == "degraded" {
+		rt.State = "started"
+	}
 }
 
 func (rt *ArrayRT) Snapshot() (state string, needSync bool, members map[string]string, op *OpState, lastOp *HistRec, moverLast *MoverRec, history []HistRec, lastErr string) {
@@ -87,9 +134,9 @@ type Manager struct {
 	ArrayCfg  func(name string) *model.Array
 	SharesCfg func() []*model.Share
 
-	mu  sync.Mutex
-	rt  map[string]*ArrayRT // keyed by array name, created lazily
-	histPersist func(HistRec)
+	mu           sync.Mutex
+	rt           map[string]*ArrayRT // keyed by array name, created lazily
+	histPersist  func(HistRec)
 	moverPersist func(array string, rec MoverRec)
 }
 
@@ -132,24 +179,40 @@ func (rt *ArrayRT) set(state, lastErr string) {
 	rt.mu.Unlock()
 }
 
+// state reads the runtime state under the lock — rt.State is written by
+// flow goroutines, unlocked reads are races (Go memory model, not just
+// aesthetics: stale reads could double-start flows).
+func (rt *ArrayRT) state() string {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	return rt.State
+}
+
 var ErrBusy = errors.New("array is busy with another operation")
 
 // ---------- Start ----------
 
-func (m *Manager) StartArray(name string, formatMissing bool) error {
+func (m *Manager) StartArray(name string, formatMissing bool, missingOK bool) error {
 	cfg := m.ArrayCfg(name)
 	if cfg == nil {
 		return fmt.Errorf("no such array %q", name)
 	}
 	rt := m.RT(name)
+	rt.mu.Lock()
 	switch rt.State {
 	case "starting", "stopping":
+		rt.mu.Unlock()
 		return ErrBusy
 	case "started":
+		rt.mu.Unlock()
 		return nil
 	}
-	rt.set("starting", "")
-	go m.startFlow(name, *cfg, formatMissing)
+	// check-and-set under one lock: two racing StartArray calls used to
+	// both pass the switch and fork two startFlows (double mkfs/mount)
+	rt.State = "starting"
+	rt.LastError = ""
+	rt.mu.Unlock()
+	go m.startFlow(name, *cfg, formatMissing, missingOK)
 	return nil
 }
 
@@ -166,14 +229,26 @@ func memberSlots(a *model.Array) (parity []string, disks []string, cache []strin
 	return
 }
 
-func (m *Manager) startFlow(name string, cfg model.Array, formatMissing bool) {
+func (m *Manager) startFlow(name string, cfg model.Array, formatMissing bool, missingOK bool) {
 	ctx := context.Background()
+	var mountedMPs []string // slots we mounted this attempt; rolled back on failure
 	fail := func(msg string) {
 		rt := m.RT(name)
 		rt.mu.Lock()
 		rt.State = "stopped"
 		rt.LastError = msg
 		rt.mu.Unlock()
+		// roll back our own mounts: a half-started array used to leave
+		// member mounts live with state=stopped (next start then fought
+		// the zombie mount; worse, the pool was invisible)
+		for i := len(mountedMPs) - 1; i >= 0; i-- {
+			mpx := mountedMPs[i]
+			if isMounted(mpx) {
+				if _, err := m.Exec.Run(ctx, "umount", mpx); err != nil {
+					_, _ = m.Exec.Run(ctx, "umount", "-l", mpx)
+				}
+			}
+		}
 		m.Events("op", map[string]any{"array": name, "kind": "error", "message": msg})
 		m.Events("notify", NotifyMsg(name, "error", "array", "Array "+name+" failed to start", msg))
 	}
@@ -204,6 +279,9 @@ func (m *Manager) startFlow(name string, cfg model.Array, formatMissing bool) {
 	}
 
 	rt := m.RT(name)
+	rt.mu.Lock()
+	rt.Missing = map[string]bool{}
+	rt.mu.Unlock()
 	members := map[string]string{}
 	var diskMounts, cacheMounts []string
 	var parityCount int
@@ -211,8 +289,26 @@ func (m *Manager) startFlow(name string, cfg model.Array, formatMissing bool) {
 	for _, pm := range plan {
 		d := Resolve(devs, pm.id)
 		if d == nil {
-			fail(fmt.Sprintf("device %s (%s) not present", pm.slot, pm.id))
-			return
+			// Unraid semantics: a missing CACHE is a warning — the array runs
+			// without that tier. A missing data/parity member needs an
+			// explicit allow_missing (boot degraded, slot emulated).
+			if pm.cache {
+				m.Events("notify", NotifyMsg(name, "warn", "array",
+					"Cache "+pm.slot+" missing",
+					"Device "+pm.id+" not present — array starts without this cache tier."))
+				continue
+			}
+			if !missingOK {
+				fail(fmt.Sprintf("device %s (%s) not present — start with allow_missing to boot degraded", pm.slot, pm.id))
+				return
+			}
+			rt.mu.Lock()
+			rt.Missing[pm.slot] = true
+			rt.mu.Unlock()
+			m.Events("notify", NotifyMsg(name, "alert", "array",
+				"Array "+name+" booted degraded: "+pm.slot+" missing",
+				"Slot "+pm.slot+" is emulated. Assign a replacement (rebuild onto a spare) to restore redundancy."))
+			continue
 		}
 		mp := paths.MemberMount(name, pm.slot)
 		if err := os.MkdirAll(mp, 0o755); err != nil {
@@ -224,9 +320,22 @@ func (m *Manager) startFlow(name string, cfg model.Array, formatMissing bool) {
 			return
 		}
 		if d.Mountpoint == "" {
+			// A crash-restarted daemon can find the mountpoint still held
+			// by a zombie mount of the SAME slot (device died, /proc/mounts
+			// entry survived) — the scan no longer reports it, so `mount`
+			// would fail with "already mounted/busy". Clear, then mount.
+			if isMounted(mp) {
+				if _, err := m.Exec.Run(ctx, "umount", mp); err != nil {
+					_, _ = m.Exec.Run(ctx, "umount", "-l", mp)
+				}
+			}
 			if d.FSType == "" {
 				if !formatMissing && !pm.cache {
 					fail(fmt.Sprintf("%s (%s) has no filesystem — enable format-on-start", d.Dev, d.Model))
+					return
+				}
+				if err := m.refuseSystemDisk(devs, d.Dev); err != nil {
+					fail(err.Error())
 					return
 				}
 				fs := cfg.FS
@@ -243,6 +352,7 @@ func (m *Manager) startFlow(name string, cfg model.Array, formatMissing bool) {
 				fail(err.Error())
 				return
 			}
+			mountedMPs = append(mountedMPs, mp)
 			// member tag (best effort)
 			_, _ = m.Exec.Run(ctx, "setfattr", "-n", "user.ubunraid.tag",
 				"-v", name+":"+pm.slot, mp)
@@ -274,7 +384,7 @@ func (m *Manager) startFlow(name string, cfg model.Array, formatMissing bool) {
 			fail(err.Error())
 			return
 		}
-		if err := os.WriteFile(paths.SnapraidConf(name), []byte(conf), 0o644); err != nil {
+		if err := os.WriteFile(paths.SnapraidConf(name), []byte(conf), 0o600); err != nil {
 			fail(err.Error())
 			return
 		}
@@ -290,6 +400,18 @@ func (m *Manager) startFlow(name string, cfg model.Array, formatMissing bool) {
 		rt.mu.Unlock()
 	}
 
+	// Share directories must exist on every cache branch: with
+	// func.create=epff the first branch holding the parent dir takes new
+	// files, so a share dir missing from a (fresh) cache would send its
+	// writes straight to the array, silently skipping the cache tier.
+	for _, cm := range cacheMounts {
+		for _, s := range m.SharesCfg() {
+			if s.Array == name {
+				_ = os.MkdirAll(filepath.Join(cm, s.Name), 0o775)
+			}
+		}
+	}
+
 	// mergerfs pool: cache first (writes prefer cache while it has space)
 	srcs := append(append([]string{}, cacheMounts...), diskMounts...)
 	pool := paths.ArrayPool(name)
@@ -302,11 +424,17 @@ func (m *Manager) startFlow(name string, cfg model.Array, formatMissing bool) {
 			fail(err.Error())
 			return
 		}
+		mountedMPs = append(mountedMPs, pool)
 	}
 
 	rt.mu.Lock()
 	rt.Members = members
-	rt.State = "started"
+	if len(rt.Missing) > 0 {
+		rt.State = "degraded"
+		rt.NeedSync = true // parity no longer reflects the data while emulated
+	} else {
+		rt.State = "started"
+	}
 	rt.LastError = ""
 	rt.mu.Unlock()
 
@@ -326,14 +454,21 @@ func diskSlotsFor(a *model.Array) []string {
 }
 
 func mergerfsOpts() string {
-	// mergerfs 2.40 policy syntax (func.*). Create=mfs + cache-first source
-	// order ⇒ new writes land on the roomiest tier (cache while spacious);
-	// moveonenospc rescues full targets; nc-branch statfs still counted.
+	// mergerfs 2.40 policy syntax (func.*). func.create=epff — new files are
+	// created on the FIRST branch whose directory path exists, so the
+	// cache-first source order actually wins: writes land on cache while it
+	// has space (probe-verified: file appears on the first branch only), and
+	// moveonenospc migrates a file off a full cache. lloc is NOT a valid
+	// create policy in this build (mergerfs: "invalid value"). The old mfs
+	// ranked ALL branches by free space and spread writes across the array,
+	// silently bypassing the cache tier (proven by e2e-hotswap: mover found
+	// 4 of 6 files already on the data disks). mkdir=epall keeps every
+	// branch holding every directory so epff stays deterministic.
 	mfs := os.Getenv("UBUNRAID_MINFREESPACE")
 	if mfs == "" {
 		mfs = "1G" // production default; tests with tiny disks override
 	}
-	return "allow_other,use_ino,minfreespace=" + mfs + ",moveonenospc=true,statfs_ignore=nc,func.create=mfs"
+	return "allow_other,use_ino,minfreespace=" + mfs + ",moveonenospc=true,statfs_ignore=nc,func.create=epff,func.mkdir=epall"
 }
 
 type planMember struct {
@@ -354,17 +489,45 @@ func (m *Manager) formatDev(ctx context.Context, dev, fs, label string) error {
 	}
 }
 
+// refuseSystemDisk blocks formatting a disk that hosts the install target or
+// any mounted partition outside Ubunraid's namespace. lsblk reports the WHOLE
+// disk with an empty MOUNTPOINT, so "no mountpoint" never proves a disk is
+// free — the boot disk's partitions are what carry the mounts, and the old
+// check mkfs'd the OS disk on a format-on-start click.
+func (m *Manager) refuseSystemDisk(devs []Device, dev string) error {
+	if t, err := LoadInstallTarget(); err == nil && t != nil && t.Dev != "" {
+		if dev == t.Dev || strings.HasPrefix(dev, t.Dev) || strings.HasPrefix(t.Dev, dev) {
+			return fmt.Errorf("%s is the system/install disk — refusing to format", dev)
+		}
+	}
+	managed := paths.Root
+	for _, x := range devs {
+		if x.Dev == dev || !strings.HasPrefix(x.Dev, dev) {
+			continue // only partitions/children of dev
+		}
+		if x.Mountpoint != "" && !strings.HasPrefix(x.Mountpoint, managed) {
+			return fmt.Errorf("%s has a mounted partition (%s at %s) — refusing to format", dev, x.Dev, x.Mountpoint)
+		}
+	}
+	return nil
+}
+
 // ---------- Stop ----------
 
 func (m *Manager) StopArray(name string) error {
 	rt := m.RT(name)
+	rt.mu.Lock()
 	switch rt.State {
 	case "stopping":
+		rt.mu.Unlock()
 		return ErrBusy
 	case "stopped", "missing":
+		rt.mu.Unlock()
 		return nil
 	}
-	rt.set("stopping", "")
+	rt.State = "stopping"
+	rt.LastError = ""
+	rt.mu.Unlock()
 	go m.stopFlow(name)
 	return nil
 }
@@ -391,6 +554,40 @@ func (m *Manager) stopFlow(name string) {
 				break
 			}
 			time.Sleep(time.Second)
+		}
+		rt.mu.Lock()
+		stillOpen := rt.Op != nil
+		rt.mu.Unlock()
+		if stillOpen {
+			// SIGINT ignored or the child is wedged in IO: escalate —
+			// previously the daemon umounted under a live snapraid and
+			// reported "stopped" while the job kept writing.
+			m.Events("notify", NotifyMsg(name, "warn", "array",
+				"Operation did not stop, forcing kill", proc.Path+" ignored SIGINT; sending SIGKILL"))
+			_ = proc.Process.Kill()
+			for i := 0; i < 15 && stillOpen; i++ {
+				time.Sleep(time.Second)
+				rt.mu.Lock()
+				stillOpen = rt.Op != nil
+				rt.mu.Unlock()
+			}
+			if stillOpen {
+				rt.mu.Lock()
+				if rt.Op != nil {
+					rt.LastOp = &HistRec{Array: name, At: rt.Op.Started, Action: rt.Op.Action, Result: "cancelled", DurationS: int64(time.Since(rt.Op.Started).Seconds()), Errors: rt.Op.Errors}
+					rt.Op = nil
+				}
+				rt.mu.Unlock()
+			}
+		}
+		rt.mu.Lock()
+		childAlive := rt.proc != nil
+		rt.mu.Unlock()
+		if childAlive {
+			// last-resort: never tear down mounts under a process we could
+			// not reap; an operator decision, not a silent data-risk race
+			rt.set("stopped", "operation process still alive — mounts left mounted, restart daemon after resolving")
+			return
 		}
 	}
 	pool := paths.ArrayPool(name)
@@ -419,6 +616,7 @@ func (m *Manager) stopFlow(name string) {
 	_ = m.ApplyExports(ctx)
 	rt.mu.Lock()
 	rt.Members = map[string]string{}
+	rt.Missing = map[string]bool{}
 	rt.State = "stopped"
 	rt.mu.Unlock()
 	m.Events("state", map[string]any{"dirty": []string{"arrays"}})
@@ -429,8 +627,19 @@ func (m *Manager) stopFlow(name string) {
 
 func (m *Manager) RunParity(name, action string, dry bool, targetDir string) error {
 	rt := m.RT(name)
-	if rt.State != "started" {
-		return fmt.Errorf("array %q is not started", name)
+	rt.mu.Lock()
+	state := rt.State
+	missParity := rt.Missing["parity"] || rt.Missing["parity2"]
+	rt.mu.Unlock()
+	if state != "started" {
+		// A degraded array may ONLY rebuild: sync/check/scrub against a
+		// missing member would corrupt parity.
+		if !(state == "degraded" && action == "rebuild") {
+			return fmt.Errorf("array %q is not started", name)
+		}
+		if missParity {
+			return fmt.Errorf("rebuild requires the parity disk; it is missing")
+		}
 	}
 	rt.mu.Lock()
 	if rt.Op != nil {
@@ -454,9 +663,190 @@ func (m *Manager) CancelParity(name string) error {
 	}
 	rt.mu.Unlock()
 	if proc == nil {
+		// op reserved but the child not exec'd yet: cancel the context so
+		// exec.CommandContext kills it the instant it starts (previously a
+		// cancel during the prepare window was silently refused)
+		rt.mu.Lock()
+		cancelFn := rt.opCancel
+		rt.mu.Unlock()
+		if cancelFn != nil {
+			cancelFn()
+			return nil
+		}
 		return errors.New("no operation running")
 	}
 	_ = proc.Process.Signal(syscall.SIGINT) // v0: Ctrl+C semantics, partial work kept
+	return nil
+}
+
+// PrepareAndRebuild assigns the (already config-swapped) replacement disk of
+// slot, wipes+formats+mounts it, then starts `snapraid fix` (-U -E) to restore
+// the disk contents from parity. Allowed while started OR degraded; the op
+// slot is reserved before the destructive prepare so concurrent rebuilds
+// cannot double-format the target.
+func (m *Manager) PrepareAndRebuild(name string, slot int) error {
+	cfg := m.ArrayCfg(name)
+	if cfg == nil {
+		return fmt.Errorf("no such array %q", name)
+	}
+	if slot < 1 || slot > len(cfg.Disks) {
+		return fmt.Errorf("no disk slot %d in array %q", slot, name)
+	}
+	rt := m.RT(name)
+	rt.mu.Lock()
+	if rt.State != "started" && rt.State != "degraded" {
+		st := rt.State
+		rt.mu.Unlock()
+		return fmt.Errorf("array %q is %s — start it before rebuilding", name, st)
+	}
+	if rt.Op != nil {
+		rt.mu.Unlock()
+		return ErrBusy
+	}
+	if cfg.FS == "" {
+		cfg.FS = "ext4"
+	}
+	rt.Op = &OpState{Action: "rebuild", Started: time.Now()}
+	rt.mu.Unlock()
+
+	if err := m.prepareSlot(name, *cfg, slot); err != nil {
+		rt.mu.Lock()
+		rt.Op = nil
+		rt.mu.Unlock()
+		m.Events("state", map[string]any{"dirty": []string{"arrays"}})
+		return err
+	}
+	opCtx, cancel := context.WithCancel(context.Background())
+	rt.mu.Lock()
+	rt.opCancel = cancel
+	rt.mu.Unlock()
+	go m.parityFlow(opCtx, cancel, name, "rebuild", false, fmt.Sprintf("disk%d", slot))
+	return nil
+}
+
+func (m *Manager) prepareSlot(name string, cfg model.Array, slot int) error {
+	ctx := context.Background()
+	id := cfg.Disks[slot-1]
+	devs, err := m.Exec.Scan(ctx)
+	if err != nil {
+		return fmt.Errorf("device scan: %w", err)
+	}
+	d := Resolve(devs, id)
+	if d == nil {
+		return fmt.Errorf("replacement device %s not present", id)
+	}
+	slotName := fmt.Sprintf("disk%d", slot)
+	mp := paths.MemberMount(name, slotName)
+	if err := os.MkdirAll(mp, 0o755); err != nil {
+		return err
+	}
+	// Drop any stale mount of the dead member (device paths get recycled;
+	// an EIO mount of a detached device must not shadow the replacement).
+	if isMounted(mp) {
+		if _, err := m.Exec.Run(ctx, "umount", mp); err != nil {
+			_, _ = m.Exec.Run(ctx, "umount", "-l", mp)
+		}
+	}
+	// The rebuild target is always formatted first (contract of the
+	// rebuild-with-target flow: "the target is formatted first").
+	if err := m.refuseSystemDisk(devs, d.Dev); err != nil {
+		return err
+	}
+	if err := m.formatDev(ctx, d.Dev, cfg.FS, fmt.Sprintf("ubunraid-%s-%s", name, slotName)); err != nil {
+		return err
+	}
+	if _, err := m.Exec.Run(ctx, "mount", d.Dev, mp); err != nil {
+		return err
+	}
+	_, _ = m.Exec.Run(ctx, "setfattr", "-n", "user.ubunraid.tag", "-v", name+":"+slotName, mp)
+
+	rt := m.RT(name)
+	rt.mu.Lock()
+	rt.Members[slotName] = d.Dev
+	delete(rt.Missing, slotName)
+	anyMissing := false
+	for range rt.Missing {
+		anyMissing = true
+	}
+	if !anyMissing && rt.State == "degraded" {
+		rt.State = "started"
+	}
+	rt.mu.Unlock()
+	m.Events("notify", NotifyMsg(name, "info", "array",
+		"Rebuilding "+slotName+" onto "+d.Dev, "Target formatted and mounted; restoring file set from parity."))
+	m.Events("state", map[string]any{"dirty": []string{"arrays"}})
+	return nil
+}
+
+// ReplaceCache mounts replacement cache devices for every cache slot that is
+// configured, resolvable, but not currently healthily mounted. The mergerfs
+// pool sources mount PATHS, so a branch that comes back at the same path
+// rejoins the pool without a remount. Caller (handler) has validated the
+// spare and swapped the config id already.
+func (m *Manager) ReplaceCache(name string) error {
+	cfg := m.ArrayCfg(name)
+	if cfg == nil {
+		return fmt.Errorf("no such array %q", name)
+	}
+	ctx := context.Background()
+	devs, err := m.Exec.Scan(ctx)
+	if err != nil {
+		return fmt.Errorf("device scan: %w", err)
+	}
+	rt := m.RT(name)
+	rt.mu.Lock()
+	state := rt.State
+	rt.mu.Unlock()
+	if state != "started" && state != "degraded" {
+		return fmt.Errorf("array %q is %s — start it before replacing cache", name, state)
+	}
+	replaced := 0
+	for i, id := range cfg.Cache.Devices {
+		slotName := fmt.Sprintf("cache%d", i+1)
+		mp := paths.MemberMount(name, slotName)
+		rt.mu.Lock()
+		cur, had := rt.Members[slotName]
+		rt.mu.Unlock()
+		if had && cur != "" && isMounted(mp) && MountHealthy(mp) {
+			continue // this slot is fine
+		}
+		d := Resolve(devs, id)
+		if d == nil {
+			return fmt.Errorf("replacement cache device %s not present", id)
+		}
+		if err := os.MkdirAll(mp, 0o755); err != nil {
+			return err
+		}
+		if isMounted(mp) {
+			if _, err := m.Exec.Run(ctx, "umount", mp); err != nil {
+				_, _ = m.Exec.Run(ctx, "umount", "-l", mp)
+			}
+		}
+		if err := m.formatDev(ctx, d.Dev, "ext4", fmt.Sprintf("ubunraid-%s-%s", name, slotName)); err != nil {
+			return err
+		}
+		if _, err := m.Exec.Run(ctx, "mount", d.Dev, mp); err != nil {
+			return err
+		}
+		_, _ = m.Exec.Run(ctx, "setfattr", "-n", "user.ubunraid.tag", "-v", name+":"+slotName, mp)
+		for _, s := range m.SharesCfg() { // epff needs the dirs on this branch
+			if s.Array == name {
+				_ = os.MkdirAll(filepath.Join(mp, s.Name), 0o775)
+			}
+		}
+		rt.mu.Lock()
+		rt.Members[slotName] = d.Dev
+		delete(rt.Missing, slotName)
+		rt.mu.Unlock()
+		replaced++
+	}
+	if replaced == 0 {
+		return fmt.Errorf("no cache slot needs replacing")
+	}
+	m.Events("notify", NotifyMsg(name, "info", "array",
+		fmt.Sprintf("Cache replaced (%d slot)", replaced),
+		"New cache formatted, mounted, and rejoined the pool."))
+	m.Events("state", map[string]any{"dirty": []string{"arrays"}})
 	return nil
 }
 
@@ -532,7 +922,12 @@ func (m *Manager) parityFlow(ctx context.Context, cancel context.CancelFunc, nam
 				if mbps > 0 {
 					rt.Op.MBps = mbps
 				}
-				rt.Op.Errors += errs
+				if errs > rt.Op.Errors {
+					// max, not sum: snapraid re-enumerates the same bad
+					// blocks on every progress pass, so summing inflated
+					// one error into hundreds in the history record
+					rt.Op.Errors = errs
+				}
 				totalErrs = rt.Op.Errors
 				if pct > 0.5 {
 					rt.Op.ETAs = int(time.Since(rt.Op.Started).Seconds() * (100 - pct) / pct)
@@ -587,6 +982,12 @@ func (m *Manager) parityFlow(ctx context.Context, cancel context.CancelFunc, nam
 	if action == "sync" && result == "ok" {
 		rt.mu.Lock()
 		rt.NeedSync = false
+		rt.mu.Unlock()
+	} else if action == "sync" && result != "ok" {
+		// a cancelled/failed sync leaves parity partially updated — the
+		// "parity is up to date" badge must not survive it
+		rt.mu.Lock()
+		rt.NeedSync = true
 		rt.mu.Unlock()
 	}
 	m.Events("state", map[string]any{"dirty": []string{"arrays"}})
@@ -686,13 +1087,20 @@ func NotifyMsg(array, level, category, subject, desc string) map[string]any {
 	}
 }
 
-// Degrade marks a started array degraded (member vanished).
+// Degrade marks a started array degraded (member vanished). Losing a member
+// also invalidates parity for subsequent writes: the array will need a sync
+// once the disk is rebuilt.
 func (rt *ArrayRT) Degrade(slot string) {
 	rt.mu.Lock()
 	if rt.State == "started" {
 		rt.State = "degraded"
 		rt.LastError = "member " + slot + " is no longer present"
 	}
+	if rt.Missing == nil {
+		rt.Missing = map[string]bool{}
+	}
+	rt.Missing[slot] = true
+	rt.NeedSync = true
 	rt.mu.Unlock()
 }
 

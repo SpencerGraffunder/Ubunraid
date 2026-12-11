@@ -9,9 +9,11 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -34,9 +36,9 @@ type Notification struct {
 }
 
 type LogEntry struct {
-	At     string `json:"at"`
-	Topic  string `json:"topic"`
-	Line   string `json:"line"`
+	At    string `json:"at"`
+	Topic string `json:"topic"`
+	Line  string `json:"line"`
 }
 
 type App struct {
@@ -46,25 +48,26 @@ type App struct {
 	cfg     *model.Config
 	cfgPath string
 
-	Exec    *engine.Exec
-	Mgr     *engine.Manager
-	Hub     *hub.Hub
-	Auth    *auth.Store
+	Exec *engine.Exec
+	Mgr  *engine.Manager
+	Hub  *hub.Hub
+	Auth *auth.Store
 
-	devCache   []engine.Device // last scan (poller-owned)
+	devCache    []engine.Device
+	lastScanAt  time.Time // last scan (poller-owned)
 	lastScanErr string
-	shareSizes map[string]int64
+	shareSizes  map[string]int64
 
-	notifMu  sync.Mutex
-	notifs   []Notification
-	notifSeq int
+	notifMu    sync.Mutex
+	notifs     []Notification
+	notifSeq   int
 	notifDirty bool
 
 	logMu  sync.Mutex
 	logBuf []LogEntry
 
-	histMu     sync.Mutex
-	histDirty  bool
+	histMu    sync.Mutex
+	histDirty bool
 }
 
 func New(root, version string) (*App, error) {
@@ -133,7 +136,17 @@ func (a *App) onEvent(topic string, payload any) {
 			a.AddNotification(str(m["level"]), str(m["category"]), str(m["subject"]), str(m["description"]))
 		}
 	}
-	a.Log(topic, fmt.Sprint(payload))
+	logTopic := topic
+	// per-array log channels: GET /api/logs/snapraid:array1 must see only
+	// that array's parity traffic (Logs() matches by topic prefix)
+	if topic == "parity" || topic == "mover" || topic == "job" {
+		if m, _ := payload.(map[string]any); m != nil {
+			if arr, _ := m["array"].(string); arr != "" {
+				logTopic = topic + ":" + arr
+			}
+		}
+	}
+	a.Log(logTopic, fmt.Sprint(payload))
 	a.Hub.Publish(topic, payload)
 }
 
@@ -153,8 +166,8 @@ func (a *App) AddNotification(level, category, subject, desc string) *Notificati
 	a.notifMu.Lock()
 	a.notifSeq++
 	n := Notification{
-		ID: fmt.Sprintf("n-%d", a.notifSeq),
-		At: time.Now().UTC().Format(time.RFC3339),
+		ID:    fmt.Sprintf("n-%d", a.notifSeq),
+		At:    time.Now().UTC().Format(time.RFC3339),
 		Level: orDefault(level, "info"), Category: orDefault(category, "system"),
 		Subject: subject, Description: desc,
 	}
@@ -170,13 +183,37 @@ func (a *App) AddNotification(level, category, subject, desc string) *Notificati
 	return &cp
 }
 
+// NotifNum extracts the monotonic number from an "n-<seq>" notification id.
+// String-comparing ids breaks past n-9 (n-10 < n-2 lexically).
+func NotifNum(id string) int64 {
+	n, _ := strconv.ParseInt(strings.TrimPrefix(id, "n-"), 10, 0)
+	return n
+}
+
 func (a *App) Notifications() []Notification {
 	a.notifMu.Lock()
 	defer a.notifMu.Unlock()
 	out := make([]Notification, len(a.notifs))
 	copy(out, a.notifs)
-	sort.Slice(out, func(i, j int) bool { return out[i].ID > out[j].ID })
+	sort.Slice(out, func(i, j int) bool { return NotifNum(out[i].ID) > NotifNum(out[j].ID) })
 	return out
+}
+
+// AckNotification acks one notification by id; returns how many flipped.
+func (a *App) AckNotification(id string) int {
+	a.notifMu.Lock()
+	defer a.notifMu.Unlock()
+	for i := range a.notifs {
+		if a.notifs[i].ID == id {
+			if a.notifs[i].Ack {
+				return 0
+			}
+			a.notifs[i].Ack = true
+			a.notifDirty = true
+			return 1
+		}
+	}
+	return 0
 }
 
 func (a *App) AckNotifications() int {
@@ -204,7 +241,13 @@ func (a *App) deliverWebhooks(n Notification) {
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	httph := &http.Client{Timeout: 8 * time.Second}
-	if s.WebhookURL != "" {
+	// scheme allowlist: the daemon is root — file:// (and kin) URLs would
+	// turn an admin-configured webhook into a local file reader
+	okURL := func(s string) bool {
+		u, err := url.Parse(s)
+		return err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != ""
+	}
+	if s.WebhookURL != "" && okURL(s.WebhookURL) {
 		b, _ := json.Marshal(n)
 		req, err := http.NewRequestWithContext(ctx, "POST", s.WebhookURL, strings.NewReader(string(b)))
 		if err == nil {
@@ -214,7 +257,7 @@ func (a *App) deliverWebhooks(n Notification) {
 			}
 		}
 	}
-	if s.DiscordWebhook != "" {
+	if s.DiscordWebhook != "" && okURL(s.DiscordWebhook) {
 		b, _ := json.Marshal(map[string]string{"content": fmt.Sprintf("**ubunraid** — %s\n%s", n.Subject, n.Description)})
 		req, err := http.NewRequestWithContext(ctx, "POST", s.DiscordWebhook, strings.NewReader(string(b)))
 		if err == nil {
@@ -308,7 +351,10 @@ func (a *App) FlushPeriodic() {
 		a.notifDirty = false
 		a.notifMu.Unlock()
 		if dirty {
-			_ = os.WriteFile(paths.NotifyFile(), b, 0o644)
+			tmp := paths.NotifyFile() + ".tmp"
+			if os.WriteFile(tmp, b, 0o600) == nil {
+				_ = os.Rename(tmp, paths.NotifyFile()) // atomic: a crash can't truncate the ledger
+			}
 		}
 	}
 }
@@ -316,6 +362,9 @@ func (a *App) FlushPeriodic() {
 // ---------- device poller ----------
 
 func (a *App) PollDevices() {
+	a.mu.Lock()
+	a.lastScanAt = time.Now()
+	a.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	devs, err := a.Exec.Scan(ctx)
@@ -336,15 +385,17 @@ func (a *App) PollDevices() {
 	a.devCache = devs
 	a.mu.Unlock()
 
-	// degraded detection for started arrays
-	assignments := a.Cfg().DeviceAssignments()
+	// degraded detection for started (or already degraded) arrays. Loss of a
+	// cache member is a warning (cache is unprotected by design); loss of a
+	// data/parity member degrades the array. Notifications fire once per
+	// slot transition, not every scan tick.
 	for name, rt := range a.Mgr.States() {
 		state, _, members, _, _, _, _, _ := rt.Snapshot()
-		if state != "started" {
+		if state != "started" && state != "degraded" {
 			continue
 		}
 		for slot, devPath := range members {
-			_ = assignments
+			mp := paths.MemberMount(name, slot)
 			found := false
 			a.mu.RLock()
 			for _, d := range a.devCache {
@@ -354,14 +405,26 @@ func (a *App) PollDevices() {
 				}
 			}
 			a.mu.RUnlock()
-			if !found {
-				rt.Degrade(slot)
-				a.AddNotification("alert", "disk",
-					fmt.Sprintf("%s %s disappeared (%s)", name, slot, devPath),
-					"Array continues in degraded mode; assign a replacement and rebuild.")
+			// A detached device keeps its mount alive but EIO — statfs
+			// probes through it; device paths also get recycled, so path
+			// presence alone proves nothing.
+			alive := found && engine.IsMountedAny(mp) && engine.MountHealthy(mp)
+			if alive {
+				rt.ClearMissing(slot) // recovered before the operator acted
+				continue
+			}
+			if rt.MarkMissing(slot) { // true = first transition
+				if strings.HasPrefix(slot, "cache") {
+					a.AddNotification("warn", "disk",
+						fmt.Sprintf("%s %s disappeared (%s)", name, slot, devPath),
+						"Cache contents are not parity-protected. The pool continues without this tier; assign a replacement cache to re-enable caching.")
+				} else {
+					rt.Degrade(slot)
+					a.AddNotification("alert", "disk",
+						fmt.Sprintf("%s %s disappeared (%s)", name, slot, devPath),
+						"Array continues in degraded mode; assign a replacement and rebuild.")
+				}
 				a.Hub.Publish("state", map[string]any{"dirty": []string{"arrays"}})
-			} else if !engine.IsMountedAny(paths.MemberMount(name, slot)) {
-				rt.Degrade(slot)
 			}
 		}
 	}
@@ -378,13 +441,13 @@ func (a *App) DevCache() []engine.Device {
 // ---------- system ----------
 
 type System struct {
-	Hostname  string `json:"hostname"`
-	Version   string `json:"version"`
-	Mode      string `json:"mode"`
-	IP        []string `json:"ip"`
-	Kernel    string `json:"kernel"`
-	UptimeS   int64  `json:"uptime_s"`
-	CPU       struct {
+	Hostname string   `json:"hostname"`
+	Version  string   `json:"version"`
+	Mode     string   `json:"mode"`
+	IP       []string `json:"ip"`
+	Kernel   string   `json:"kernel"`
+	UptimeS  int64    `json:"uptime_s"`
+	CPU      struct {
 		Model string  `json:"model"`
 		Cores int     `json:"cores"`
 		Load1 float64 `json:"load1"`
@@ -396,8 +459,8 @@ type System struct {
 	TempC        *float64 `json:"temp_c"`
 	ParityActive bool     `json:"parity_active"`
 	Update       struct {
-		Available bool   `json:"available"`
-		Current   string `json:"current"`
+		Available bool    `json:"available"`
+		Current   string  `json:"current"`
 		Latest    *string `json:"latest"`
 	} `json:"update"`
 }
@@ -532,7 +595,7 @@ func (a *App) AutoStartArrays() {
 		go func() {
 			// stagger to let USB disks enumerate
 			time.Sleep(2 * time.Second)
-			if err := a.Mgr.StartArray(name, false); err != nil && err != engine.ErrBusy {
+			if err := a.Mgr.StartArray(name, false, false); err != nil && err != engine.ErrBusy {
 				a.Log("array", "autostart "+name+": "+err.Error())
 			}
 		}()

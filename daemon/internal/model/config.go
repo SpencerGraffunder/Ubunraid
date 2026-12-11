@@ -14,11 +14,11 @@ import (
 )
 
 type CacheSpec struct {
-	Devices  []string `json:"devices"`   // stable device ids
-	Bootfree bool     `json:"bootfree"`  // use free space on the boot drive
-	AgeDays  int      `json:"agedays"`   // mover age threshold
-	Schedule string   `json:"schedule"`  // disabled|hourly|daily|weekly|custom
-	Days     []int    `json:"days"`      // 0=Sun..6=Sat (for weekly)
+	Devices  []string `json:"devices"`  // stable device ids
+	Bootfree bool     `json:"bootfree"` // use free space on the boot drive
+	AgeDays  int      `json:"agedays"`  // mover age threshold
+	Schedule string   `json:"schedule"` // disabled|hourly|daily|weekly|custom
+	Days     []int    `json:"days"`     // 0=Sun..6=Sat (for weekly)
 	Hour     int      `json:"hour"`
 }
 
@@ -40,10 +40,10 @@ type Share struct {
 }
 
 type User struct {
-	Name     string   `json:"name"`
-	Role     string   `json:"role"` // user|admin
-	SMB      bool     `json:"smb"`
-	SSHKeys  []string `json:"ssh_keys"`
+	Name    string   `json:"name"`
+	Role    string   `json:"role"` // user|admin
+	SMB     bool     `json:"smb"`
+	SSHKeys []string `json:"ssh_keys"`
 }
 
 type Config struct {
@@ -61,6 +61,59 @@ type WebFlags struct {
 }
 
 var nameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
+
+// deviceIDRe / shareNameRe mirror the API create-time guards; Validate uses
+// them so an imported config cannot smuggle paths or newlines into mount,
+// mkfs, exports or netplan arguments.
+var deviceIDRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._:/@=+-]{0,127}$`)
+var shareNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$`)
+
+// Validate checks structural invariants across the whole config. Backup
+// imports run it BEFORE the staged files replace the live config, so a
+// hostile or corrupt archive can never take effect.
+func (c *Config) Validate() error {
+	seen := map[string]bool{}
+	for i, a := range c.Arrays {
+		if a == nil {
+			return fmt.Errorf("arrays[%d]: null entry", i)
+		}
+		if err := c.ValidateArray(a, a.Name); err != nil {
+			return fmt.Errorf("arrays[%d]: %w", i, err)
+		}
+		if seen[a.Name] {
+			return fmt.Errorf("duplicate array %q", a.Name)
+		}
+		seen[a.Name] = true
+		if len(a.Parity) == 0 {
+			return fmt.Errorf("array %q: no parity device", a.Name)
+		}
+		if len(a.Disks) == 0 {
+			return fmt.Errorf("array %q: no data disks", a.Name)
+		}
+		for _, id := range append(append(append([]string{}, a.Parity...), a.Disks...), a.Cache.Devices...) {
+			if !deviceIDRe.MatchString(id) || strings.Contains(id, "..") {
+				return fmt.Errorf("array %q: invalid device id %q", a.Name, id)
+			}
+		}
+	}
+	sseen := map[string]bool{}
+	for i, s := range c.Shares {
+		if s == nil {
+			return fmt.Errorf("shares[%d]: null entry", i)
+		}
+		if !shareNameRe.MatchString(s.Name) {
+			return fmt.Errorf("shares[%d]: invalid share name %q", i, s.Name)
+		}
+		if sseen[s.Name] {
+			return fmt.Errorf("duplicate share %q", s.Name)
+		}
+		sseen[s.Name] = true
+		if s.Array != "" && c.Array(s.Array) == nil {
+			return fmt.Errorf("share %q: unknown array %q", s.Name, s.Array)
+		}
+	}
+	return nil
+}
 
 func Default() *Config {
 	c := &Config{

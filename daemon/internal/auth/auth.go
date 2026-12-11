@@ -21,12 +21,12 @@ import (
 )
 
 const (
-	CookieName  = "ubunraid_session"
-	sessionTTL  = 30 * 24 * time.Hour
-	argonTime   = 3
-	argonMemory = 64 * 1024
+	CookieName   = "ubunraid_session"
+	sessionTTL   = 30 * 24 * time.Hour
+	argonTime    = 3
+	argonMemory  = 64 * 1024
 	argonThreads = 2
-	keyLen      = 32
+	keyLen       = 32
 )
 
 type Store struct {
@@ -126,7 +126,11 @@ func (a *Store) ValidUser(token string) (string, bool) {
 	}
 	var exp int64
 	for _, c := range f[1] {
-		exp = exp*62 + idx64(byte(c))
+		v := idx64(byte(c))
+		if v < 0 { // not in the alphabet64 set — never a valid encoding
+			return "", false
+		}
+		exp = exp*62 + v
 	}
 	if time.Now().Unix() > exp {
 		return "", false
@@ -135,12 +139,28 @@ func (a *Store) ValidUser(token string) (string, bool) {
 }
 
 func (a *Store) sign(body string) string {
-	a.mu.Lock()
-	m := a.master
-	a.mu.Unlock()
-	mac := hmac.New(sha256.New, m)
+	mac := hmac.New(sha256.New, a.key())
 	mac.Write([]byte(body))
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+}
+
+// key derives the session-signing key from the machine secret AND the
+// current credential: rotating the password invalidates every issued session
+// (Unraid's "change password logs everyone out", without a revocation list).
+// With no password set, the machine secret alone signs.
+func (a *Store) key() []byte {
+	a.mu.Lock()
+	m, pw, salt := a.master, a.password, a.salt
+	a.mu.Unlock()
+	if pw == nil {
+		return m
+	}
+	h := sha256.New()
+	h.Write(m)
+	h.Write([]byte("session-v1:"))
+	h.Write(salt)
+	h.Write(pw)
+	return h.Sum(nil)
 }
 
 func SessionFromRequest(r *http.Request) string {

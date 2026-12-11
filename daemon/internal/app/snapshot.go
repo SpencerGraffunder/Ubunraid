@@ -20,14 +20,14 @@ type SnapArray struct {
 	FS       string `json:"fs"`
 	Sizes    Sizes  `json:"sizes"`
 
-	Parity   []SnapParitySlot `json:"parity"`
-	Disks    []SnapDiskSlot   `json:"disks"`
-	Cache    SnapCache        `json:"cache"`
-	Op       *SnapOp          `json:"op"`
-	LastOp   *SnapRec         `json:"last_op"`
-	Mover    SnapMover        `json:"mover"`
-	History  []SnapRec        `json:"history"`
-	LastError string          `json:"last_error,omitempty"`
+	Parity    []SnapParitySlot `json:"parity"`
+	Disks     []SnapDiskSlot   `json:"disks"`
+	Cache     SnapCache        `json:"cache"`
+	Op        *SnapOp          `json:"op"`
+	LastOp    *SnapRec         `json:"last_op"`
+	Mover     SnapMover        `json:"mover"`
+	History   []SnapRec        `json:"history"`
+	LastError string           `json:"last_error,omitempty"`
 }
 
 type Sizes struct {
@@ -37,8 +37,8 @@ type Sizes struct {
 }
 
 type SnapParitySlot struct {
-	Slot string           `json:"slot"`
-	Disk *engine.Device   `json:"disk"`
+	Slot string         `json:"slot"`
+	Disk *engine.Device `json:"disk"`
 }
 type SnapDiskSlot struct {
 	Slot     int            `json:"slot"`
@@ -50,6 +50,7 @@ type SnapDiskSlot struct {
 
 type SnapCache struct {
 	Mode     string          `json:"mode"`
+	Missing  bool            `json:"missing"` // a configured cache device is absent
 	Devices  []engine.Device `json:"devices"`
 	Bootfree struct {
 		Enabled bool  `json:"enabled"`
@@ -62,13 +63,13 @@ type SnapCache struct {
 }
 
 type SnapOp struct {
-	Action      string  `json:"action"`
-	Pct         float64 `json:"pct"`
-	MBps        float64 `json:"mbps"`
-	ETAs        int     `json:"eta_s"`
-	Errors      int     `json:"errors"`
-	Dry         bool    `json:"dry"`
-	Started     string  `json:"started"`
+	Action  string  `json:"action"`
+	Pct     float64 `json:"pct"`
+	MBps    float64 `json:"mbps"`
+	ETAs    int     `json:"eta_s"`
+	Errors  int     `json:"errors"`
+	Dry     bool    `json:"dry"`
+	Started string  `json:"started"`
 }
 
 type SnapRec struct {
@@ -143,12 +144,22 @@ func (a *App) Snapshot() map[string]any {
 
 		// cache
 		modeParts := []string{}
-		for _, id := range arr.Cache.Devices {
+		cacheMissing := false
+		for i, id := range arr.Cache.Devices {
 			if d := engine.Resolve(devs, id); d != nil {
 				fillDevice(d, "")
 				sa.Cache.Devices = append(sa.Cache.Devices, *d)
+				// device present is not enough: a detached backing store
+				// can leave the path resolved but the mount returning EIO
+				mp := paths.MemberMount(arr.Name, "cache"+fmt.Sprint(i+1))
+				if !engine.IsMountedAny(mp) || !engine.MountHealthy(mp) {
+					cacheMissing = true
+				}
+			} else {
+				cacheMissing = true
 			}
 		}
+		sa.Cache.Missing = cacheMissing
 		if len(sa.Cache.Devices) > 0 {
 			modeParts = append(modeParts, "devices")
 		}
@@ -197,7 +208,7 @@ func (a *App) Snapshot() map[string]any {
 		sa.Mover.Days = arr.Cache.Days
 		if moverLast != nil {
 			sa.Mover.Last = &SnapRec2{
-				At: moverLast.At.UTC().Format("2006-01-02T15:04:05Z07:00"),
+				At:         moverLast.At.UTC().Format("2006-01-02T15:04:05Z07:00"),
 				MovedFiles: moverLast.MovedFiles, MovedB: moverLast.MovedB, Result: moverLast.Result,
 			}
 		}
@@ -285,19 +296,19 @@ func (a *App) Snapshot() map[string]any {
 
 func toSnapRec(h *engine.HistRec) *SnapRec {
 	return &SnapRec{
-		At:        h.At.UTC().Format("2006-01-02T15:04:05Z07:00"),
-		Action:    h.Action, Result: h.Result, DurationS: h.DurationS, Errors: h.Errors,
+		At:     h.At.UTC().Format("2006-01-02T15:04:05Z07:00"),
+		Action: h.Action, Result: h.Result, DurationS: h.DurationS, Errors: h.Errors,
 	}
 }
 
 func tailNotifications(n []Notification, k int) []Notification {
-	if len(n) > k {
-		n = n[len(n)-k:]
-	}
 	out := make([]Notification, len(n))
 	copy(out, n)
-	// newest first
-	sort.Slice(out, func(i, j int) bool { return out[i].ID > out[j].ID })
+	// newest first (numeric: ids are "n-<seq>", lexical order breaks past 9)
+	sort.Slice(out, func(i, j int) bool { return NotifNum(out[i].ID) > NotifNum(out[j].ID) })
+	if len(out) > k {
+		out = out[:k] // the k NEWEST — taking the tail of a desc-sorted list served the oldest
+	}
 	return out
 }
 

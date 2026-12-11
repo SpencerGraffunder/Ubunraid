@@ -5,6 +5,7 @@ package engine
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -25,18 +26,37 @@ type MoverStats struct {
 	Skipped    int   `json:"skipped"`
 }
 
-func (m *Manager) RunMover(ctx context.Context, name string) (*MoverStats, error) {
+func (m *Manager) RunMover(ctx context.Context, name string) (st *MoverStats, err error) {
 	cfg := m.ArrayCfg(name)
 	if cfg == nil {
 		return nil, errNoArray
 	}
 	rt := m.RT(name)
-	if rt.State != "started" {
+	if rt.state() != "started" {
 		return nil, errNotStarted
 	}
+	// reserve the op slot for the whole walk: parity/check/rebuild must not
+	// run with files relocating underneath them (a sync racing the mover
+	// computes parity against a moving tree)
+	rt.mu.Lock()
+	if rt.Op != nil {
+		rt.mu.Unlock()
+		return nil, ErrBusy
+	}
+	rt.Op = &OpState{Action: "mover", Started: time.Now()}
+	rt.mu.Unlock()
+	defer func() {
+		rt.mu.Lock()
+		rt.Op = nil
+		if err == nil && st != nil && st.MovedFiles > 0 {
+			rt.NeedSync = true // data moved after the last sync
+		}
+		rt.mu.Unlock()
+		m.Events("state", map[string]any{"dirty": []string{"arrays"}})
+	}()
 	ageDays := cfg.Cache.AgeDays
-	if ageDays <= 0 {
-		ageDays = 7
+	if ageDays < 0 {
+		ageDays = 7 // negative = unset; 0 is meaningful ("no age limit", Unraid parity)
 	}
 	cutoff := time.Now().Add(-time.Duration(ageDays) * 24 * time.Hour)
 
@@ -84,7 +104,7 @@ func (m *Manager) RunMover(ctx context.Context, name string) (*MoverStats, error
 		return nil, errNotStarted
 	}
 
-	st := &MoverStats{}
+	st = &MoverStats{}
 	for _, cacheRoot := range caches {
 		entries, err := os.ReadDir(cacheRoot)
 		if err != nil {
@@ -118,7 +138,7 @@ func (m *Manager) RunMover(ctx context.Context, name string) (*MoverStats, error
 			"Mover: "+itoa(st.MovedFiles)+" files ("+HumanB(st.MovedB)+")",
 			func() string {
 				if st.Collisions > 0 {
-					return itoa(st.Collisions)+" collisions left on cache"
+					return itoa(st.Collisions) + " collisions left on cache"
 				}
 				return ""
 			}()))
@@ -186,6 +206,9 @@ func pickTarget(diskMounts []string, share, rel string) string {
 	best, bestFree := "", int64(-1)
 	for _, dm := range diskMounts {
 		_, free, _ := Usage(dm)
+		if free < moverMinFree() && bestFree >= moverMinFree() {
+			continue // don't mover-fill a disk past the pool's minfreespace floor
+		}
 		if free > bestFree {
 			best, bestFree = dm, free
 		}
@@ -194,6 +217,31 @@ func pickTarget(diskMounts []string, share, rel string) string {
 		return ""
 	}
 	return filepath.Join(best, share, rel)
+}
+
+// moverMinFree mirrors mergerfs' minfreespace guard (same env override):
+// the mover must not be the component that fills a data disk, or every
+// subsequent pool write gets ENOSPC despite an emptier disk existing.
+func moverMinFree() int64 {
+	s := os.Getenv("UBUNRAID_MINFREESPACE")
+	if s == "" {
+		s = "1G"
+	}
+	var n int64
+	if _, err := fmt.Sscanf(s, "%d", &n); err != nil {
+		return 1 << 30
+	}
+	switch {
+	case strings.HasSuffix(s, "T"), strings.HasSuffix(s, "t"):
+		n <<= 40
+	case strings.HasSuffix(s, "G"), strings.HasSuffix(s, "g"):
+		n <<= 30
+	case strings.HasSuffix(s, "M"), strings.HasSuffix(s, "m"):
+		n <<= 20
+	case strings.HasSuffix(s, "K"), strings.HasSuffix(s, "k"):
+		n <<= 10
+	}
+	return n
 }
 
 func moveFile(src, dst string) error {
@@ -210,8 +258,10 @@ func moveFile(src, dst string) error {
 	if err != nil {
 		return err
 	}
-	tmp := dst + ".ubunraid-mover.tmp"
-	df, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, fi.Mode().Perm())
+	tmp := dst + ".ubunraid-mover." + strconv.Itoa(os.Getpid()) + ".tmp"
+	// O_EXCL + O_NOFOLLOW: a planted symlink or a racing mover with the old
+	// fixed .tmp name used to be able to redirect/clobber the payload
+	df, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, fi.Mode().Perm())
 	if err != nil {
 		return err
 	}
@@ -254,9 +304,9 @@ func HumanB(b int64) string {
 }
 
 var (
-	errNoArray     = &engineErr{"no such array"}
-	errNotStarted  = &engineErr{"array is not started"}
-	errNoCache     = &engineErr{"no cache configured for this array"}
+	errNoArray    = &engineErr{"no such array"}
+	errNotStarted = &engineErr{"array is not started"}
+	errNoCache    = &engineErr{"no cache configured for this array"}
 )
 
 type engineErr struct{ s string }

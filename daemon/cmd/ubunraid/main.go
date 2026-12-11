@@ -81,9 +81,18 @@ func runServe(addr string, noAuto bool) {
 	}
 
 	srv := &http.Server{
-		Addr:    addr,
-		Handler: api.New(a).Handler(),
+		Addr: addr,
+		// no ReadTimeout: SSE streams are long-lived; header/idle bounds
+		// still stop slowloris-style stalls on the sole admin surface
+		ReadHeaderTimeout: 15 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+		Handler:           api.New(a).Handler(),
 	}
+	// First scan BEFORE accepting requests: the setup wizard and any API
+	// client that immediately creates an array need the device list on the
+	// very first call (pollLoop's first tick is seconds away).
+	a.PollDevicesNow()
+
 	go func() {
 		fmt.Printf("ubunraid %s serving on %s (root=%s)\n", version, addr, paths.Root)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -141,7 +150,7 @@ func runFirstboot() {
 		os.Exit(1)
 	}
 	b, _ := json.MarshalIndent(t, "", "  ")
-	if err := os.WriteFile(paths.InstallTargetFile(), b, 0o644); err != nil {
+	if err := os.WriteFile(paths.InstallTargetFile(), b, 0o600); err != nil {
 		fmt.Fprintln(os.Stderr, "firstboot:", err)
 		os.Exit(1)
 	}

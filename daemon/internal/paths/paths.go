@@ -40,32 +40,32 @@ func P(parts ...string) string {
 	return filepath.Join(append([]string{Root}, parts...)...)
 }
 
-func Etc() string      { return P("etc/ubunraid") }
-func VarLib() string   { return P("var/lib/ubunraid") }
-func Run() string      { return P("run/ubunraid") }
-func ConfigFile() string { return filepath.Join(Etc(), "config.json") }
-func PasswordFile() string { return filepath.Join(Etc(), "passwd") }
+func Etc() string               { return P("etc/ubunraid") }
+func VarLib() string            { return P("var/lib/ubunraid") }
+func Run() string               { return P("run/ubunraid") }
+func ConfigFile() string        { return filepath.Join(Etc(), "config.json") }
+func PasswordFile() string      { return filepath.Join(Etc(), "passwd") }
 func InstallTargetFile() string { return filepath.Join(Etc(), "install-target.json") }
 
-func SnapraidDir() string  { return filepath.Join(Etc(), "snapraid") }
+func SnapraidDir() string          { return filepath.Join(Etc(), "snapraid") }
 func SnapraidConf(a string) string { return filepath.Join(SnapraidDir(), a+".conf") }
-func ContentDir() string   { return filepath.Join(VarLib(), "snapraid") }
-func HistoryFile() string  { return filepath.Join(VarLib(), "history.json") }
-func NotifyFile() string   { return filepath.Join(VarLib(), "notifications.json") }
-func BootCacheBase() string { return filepath.Join(VarLib(), "bootcache") }
+func ContentDir() string           { return filepath.Join(VarLib(), "snapraid") }
+func HistoryFile() string          { return filepath.Join(VarLib(), "history.json") }
+func NotifyFile() string           { return filepath.Join(VarLib(), "notifications.json") }
+func BootCacheBase() string        { return filepath.Join(VarLib(), "bootcache") }
 
 // MembersBase is the hidden namespace where array member disks mount.
-func MembersBase() string { return P("mnt/.ubunraid") }
-func ArrayMembers(a string) string { return filepath.Join(MembersBase(), a) }
+func MembersBase() string               { return P("mnt/.ubunraid") }
+func ArrayMembers(a string) string      { return filepath.Join(MembersBase(), a) }
 func MemberMount(a, slot string) string { return filepath.Join(ArrayMembers(a), slot) }
-func ArrayPool(a string) string  { return P("mnt/" + a) }
-func CacheDir(a string) string   { return filepath.Join(BootCacheBase(), a) }
+func ArrayPool(a string) string         { return P("mnt/" + a) }
+func CacheDir(a string) string          { return filepath.Join(BootCacheBase(), a) }
 
-func MountsBase() string { return P("mnt") }
+func MountsBase() string     { return P("mnt") }
 func SharesCacheDir() string { return filepath.Join(Run(), "sharesize") }
 
-func SMBSharesFile() string { return filepath.Join(Etc(), "smb-shares.conf") }
-func NFSExportsFile() string { return P("etc/exports.d/ubunraid.exports") }
+func SMBSharesFile() string    { return filepath.Join(Etc(), "smb-shares.conf") }
+func NFSExportsFile() string   { return P("etc/exports.d/ubunraid.exports") }
 func SMBIncludeMarker() string { return "include = " + SMBSharesFile() }
 
 // IsSandbox reports whether the daemon runs with a redirect prefix.

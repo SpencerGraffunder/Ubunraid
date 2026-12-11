@@ -100,7 +100,7 @@ start_wait array1 && ok "array1 started" || bad "array1 started" "$(tail -5 $LOG
 start_wait array2 && ok "array2 started" || bad "array2 started" "$(tail -5 $LOG)"
 
 check "pool mount exists" "$([ -d $SBX/mnt/array1 ] && grep -q " $SBX/mnt/array1 " /proc/mounts && echo 1 || echo 0)"
-check "two independent mergerfs mounts" "$(grep -c "ubtype=fusemergerfs\|fuse.mergerfs" /proc/mounts | awk '$1>=2{print 1}' 2>/dev/null || grep -c mergerfs /proc/mounts | awk '{print ($1>=2)?1:0}')"
+check "two independent mergerfs mounts" "$(grep " $SBX/mnt/" /proc/mounts | grep -c 'mergerfs' | awk '{print ($1>=2)?1:0}')"
 
 echo "--- shares on both arrays"
 api POST /api/shares '{"name":"media","array":"array1","comments":"music"}' >/dev/null

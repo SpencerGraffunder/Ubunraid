@@ -5,6 +5,7 @@ package api
 import (
 	"archive/tar"
 	"compress/gzip"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -47,6 +48,9 @@ func untarGzLimit(r io.Reader, dir string, maxTotal int64) (int, error) {
 			return count, errTooLarge
 		}
 		target := filepath.Join(dir, name)
+		if h.Size > 8<<20 {
+			return count, fmt.Errorf("%w: %s exceeds 8 MiB", errTooLarge, name) // never silently truncate a config
+		}
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			continue
 		}

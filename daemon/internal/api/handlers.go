@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path"
@@ -50,6 +51,18 @@ func (s *Server) hDevices(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, out)
 }
 
+// findDeviceFresh resolves a device, forcing one rescan if it is not in the
+// cache. Rebuilds and cache replacements target a drive the operator just
+// plugged in, and PollDevicesNow coalesces repeat scans — without the forced
+// scan a replacement inserted a moment ago is refused as "not present".
+func (s *Server) findDeviceFresh(id string) *engine.Device {
+	if d := s.findDevice(id); d != nil {
+		return d
+	}
+	s.App.PollDevicesForce()
+	return s.findDevice(id)
+}
+
 func (s *Server) findDevice(id string) *engine.Device {
 	for _, d := range s.App.DevCache() {
 		if d.ID == id {
@@ -63,8 +76,8 @@ func (s *Server) findDevice(id string) *engine.Device {
 // ---------- arrays ----------
 
 type arrayBody struct {
-	Name   string `json:"name"`
-	FS     string `json:"fs"`
+	Name   string   `json:"name"`
+	FS     string   `json:"fs"`
 	Parity []string `json:"parity"`
 	Disks  []string `json:"disks"`
 	Cache  struct {
@@ -78,10 +91,7 @@ func (b arrayBody) toModel() *model.Array {
 	a := &model.Array{Name: b.Name, FS: b.FS, Parity: b.Parity, Disks: b.Disks}
 	a.Cache.Devices = b.Cache.Devices
 	a.Cache.Bootfree = b.Cache.Bootfree
-	a.Cache.AgeDays = b.Cache.AgeDays
-	if a.Cache.AgeDays == 0 {
-		a.Cache.AgeDays = 7
-	}
+	a.Cache.AgeDays = b.Cache.AgeDays // 0 is a valid age ("move everything"); negative = unset (mover defaults)
 	a.Cache.Schedule = "daily"
 	return a
 }
@@ -165,11 +175,15 @@ func (s *Server) hArrayPatch(w http.ResponseWriter, r *http.Request) {
 	}
 	a := body.toModel()
 	a.Name = name
-	var vErr error
+	// Validate BEFORE UpdateCfg: validateNewArray reads config/device cache
+	// under a.mu.RLock, and UpdateCfg holds a.mu as a writer — calling it
+	// inside the closure self-deadlocks the entire daemon.
+	vErr := s.validateNewArray(a, name)
+	if vErr != nil {
+		writeErr(w, 400, "invalid_array", vErr.Error())
+		return
+	}
 	err := s.App.UpdateCfg(func(c *model.Config) error {
-		if vErr = s.validateNewArray(a, name); vErr != nil {
-			return vErr
-		}
 		for i, x := range c.Arrays {
 			if x.Name == name {
 				c.Arrays[i] = a
@@ -179,11 +193,7 @@ func (s *Server) hArrayPatch(w http.ResponseWriter, r *http.Request) {
 		return fmt.Errorf("no such array")
 	})
 	if err != nil {
-		code := "invalid_array"
-		if vErr == nil {
-			code = "not_found"
-		}
-		writeErr(w, 400, code, err.Error())
+		writeErr(w, 404, "not_found", err.Error())
 		return
 	}
 	writeJSON(w, 200, a)
@@ -224,6 +234,7 @@ func (s *Server) hArrayDelete(w http.ResponseWriter, r *http.Request) {
 func (s *Server) hArrayStart(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		FormatMissing bool `json:"format_missing"`
+		AllowMissing  bool `json:"allow_missing"`
 	}
 	if b, err := io.ReadAll(io.LimitReader(r.Body, 4096)); err == nil && len(b) > 0 {
 		_ = json.Unmarshal(b, &body) // body optional
@@ -233,7 +244,7 @@ func (s *Server) hArrayStart(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "not_found", "no such array")
 		return
 	}
-	if err := s.App.Mgr.StartArray(name, body.FormatMissing); err != nil {
+	if err := s.App.Mgr.StartArray(name, body.FormatMissing, body.AllowMissing); err != nil {
 		writeErr(w, 409, "start_failed", err.Error())
 		return
 	}
@@ -296,13 +307,142 @@ func (s *Server) hRebuild(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := r.PathValue("name")
-	dir := fmt.Sprintf("disk%d", body.Slot) // v0 -d NAME
-	if err := s.App.Mgr.RunParity(name, "rebuild", false, dir); err != nil {
-		writeErr(w, 409, "rebuild_failed", err.Error())
+	if body.Slot < 1 {
+		writeErr(w, 400, "invalid_slot", "slot must be a disk number >= 1")
+		return
+	}
+	// With a target device: assign the spare to the slot first (this is the
+	// Unraid "rebuild onto a spare" flow — the target is wiped and restored
+	// from parity). The slot must currently be emulated.
+	if body.TargetDeviceID != "" {
+		a := s.App.Cfg().Array(name)
+		if a == nil {
+			writeErr(w, 404, "not_found", "no such array")
+			return
+		}
+		if body.Slot > len(a.Disks) {
+			writeErr(w, 400, "invalid_slot", "array has no disk slot "+fmt.Sprint(body.Slot))
+			return
+		}
+		// A slot is replaceable when it is missing OR its mount is dead.
+		// Device paths get recycled (loop and /dev/sdX alike), so path
+		// presence alone cannot prove the member is alive — statfs can.
+		slotName := fmt.Sprintf("disk%d", body.Slot)
+		rt := s.App.Mgr.RT(name)
+		mslotMissing := false
+		for _, ms := range rt.MissingSlots() {
+			if ms == slotName {
+				mslotMissing = true
+			}
+		}
+		if a.Disks[body.Slot-1] != "" && engine.Resolve(s.App.DevCache(), a.Disks[body.Slot-1]) != nil &&
+			!mslotMissing && engine.MountHealthy(paths.MemberMount(name, slotName)) {
+			writeErr(w, 409, "slot_present",
+				fmt.Sprintf("disk%d is present and healthy — rebuild-with-target is only for missing disks", body.Slot))
+			return
+		}
+		if s.findDeviceFresh(body.TargetDeviceID) == nil {
+			writeErr(w, 404, "device_not_found", "replacement device not present")
+			return
+		}
+		slotKey := name + ":disk" + fmt.Sprint(body.Slot)
+		assignments := s.App.Cfg().DeviceAssignments()
+		if at, taken := assignments[body.TargetDeviceID]; taken && at != slotKey {
+			writeErr(w, 409, "device_assigned", "device is already assigned to "+at)
+			return
+		}
+		err := s.App.UpdateCfg(func(c *model.Config) error {
+			for _, x := range c.Arrays {
+				if x.Name == name {
+					x.Disks[body.Slot-1] = body.TargetDeviceID
+					return nil
+				}
+			}
+			return fmt.Errorf("no such array")
+		})
+		if err != nil {
+			writeErr(w, 400, "assign_failed", err.Error())
+			return
+		}
+	}
+	if err := s.App.Mgr.PrepareAndRebuild(name, body.Slot); err != nil {
+		code, st := "rebuild_failed", 409
+		if strings.Contains(err.Error(), "no such array") || strings.Contains(err.Error(), "no disk slot") {
+			code, st = "invalid_slot", 400
+		}
+		writeErr(w, st, code, err.Error())
 		return
 	}
 	writeJSON(w, 202, map[string]any{"ok": true,
 		"note": "rebuilding disk" + fmt.Sprint(body.Slot) + " from parity"})
+}
+
+// hCacheReplace assigns a spare device to the array's missing cache slot,
+// formats it and joins it back to the pool (Unraid: cache is unprotected;
+// replacing it only restores the caching tier).
+func (s *Server) hCacheReplace(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		DeviceID string `json:"device_id"`
+	}
+	if !decodeJSON(w, r, &body) || body.DeviceID == "" {
+		if body.DeviceID == "" {
+			writeErr(w, 400, "device_required", "device_id is required")
+		}
+		return
+	}
+	name := r.PathValue("name")
+	a := s.App.Cfg().Array(name)
+	if a == nil {
+		writeErr(w, 404, "not_found", "no such array")
+		return
+	}
+	devs := s.App.DevCache()
+	missing := -1
+	for i, id := range a.Cache.Devices {
+		slotName := fmt.Sprintf("cache%d", i+1)
+		dead := engine.Resolve(devs, id) == nil
+		if !dead && !engine.MountHealthy(paths.MemberMount(name, slotName)) {
+			dead = true // detached device: path recycled or mount EIO
+		}
+		if dead {
+			missing = i
+			break
+		}
+	}
+	if missing < 0 {
+		writeErr(w, 409, "cache_present", "no cache device is missing on "+name)
+		return
+	}
+	if s.findDeviceFresh(body.DeviceID) == nil {
+		writeErr(w, 404, "device_not_found", "replacement device not present")
+		return
+	}
+	slotKey := name + ":cache" + fmt.Sprint(missing+1)
+	assignments := s.App.Cfg().DeviceAssignments()
+	// DeviceAssignments keys cache slots without an index; accept both forms
+	// so an idempotent retry after a failed mount is not falsely rejected.
+	if at, taken := assignments[body.DeviceID]; taken && at != slotKey && at != name+":cache" {
+		writeErr(w, 409, "device_assigned", "device is already assigned to "+at)
+		return
+	}
+	err := s.App.UpdateCfg(func(c *model.Config) error {
+		for _, x := range c.Arrays {
+			if x.Name == name {
+				x.Cache.Devices[missing] = body.DeviceID
+				return nil
+			}
+		}
+		return fmt.Errorf("no such array")
+	})
+	if err != nil {
+		writeErr(w, 400, "assign_failed", err.Error())
+		return
+	}
+	if err := s.App.Mgr.ReplaceCache(name); err != nil {
+		writeErr(w, 409, "replace_failed", err.Error())
+		return
+	}
+	writeJSON(w, 202, map[string]any{"ok": true, "slot": fmt.Sprintf("cache%d", missing+1)})
 }
 
 func (s *Server) hMoverRun(w http.ResponseWriter, r *http.Request) {
@@ -504,7 +644,23 @@ func (s *Server) hSpindown(w http.ResponseWriter, r *http.Request) {
 	if body.Minutes <= 0 {
 		_, err = s.App.Exec.Run(r.Context(), "hdparm", "-y", d.Dev)
 	} else {
-		_, err = s.App.Exec.Run(r.Context(), "hdparm", "-S"+fmt.Sprint(body.Minutes/5), d.Dev)
+		// hdparm -S units are 5-SECOND steps (value×5 s) up to 240, then
+		// values 241-252 mean (value-240)×30 minutes. The old minutes/5
+		// math spun disks down 60× sooner than asked.
+		v := 0
+		switch m := body.Minutes; {
+		case m <= 20:
+			v = m * 12
+		case m <= 360:
+			v = 240 + (m+29)/30
+		default:
+			writeErr(w, 400, "bad_minutes", "spindown window is 1-360 minutes")
+			return
+		}
+		if v < 1 {
+			v = 1
+		}
+		_, err = s.App.Exec.Run(r.Context(), "hdparm", "-S"+fmt.Sprint(v), d.Dev)
 	}
 	if err != nil {
 		writeErr(w, 500, "hdparm", err.Error())
@@ -593,11 +749,15 @@ func (s *Server) applySettingsSideEffects(r *http.Request, sec string, raw []byt
 			} `json:"ssh"`
 		}
 		_ = json.Unmarshal(raw, &v)
-		act := "disable"
-		if v.SSH.Enabled {
-			act = "enable"
+		if jsonHas(raw, "ssh", "enabled") {
+			// a partial PUT that omits the toggle must not silently
+			// disable+stop the service (zero-value bool reads as false)
+			act := "disable"
+			if v.SSH.Enabled {
+				act = "enable"
+			}
+			_ = s.App.Exec.SystemEffect(ctx, "systemctl", act, "ssh")
 		}
-		_ = s.App.Exec.SystemEffect(ctx, "systemctl", act, "ssh")
 	case "smb":
 		var v struct {
 			Enabled bool `json:"enabled"`
@@ -607,8 +767,10 @@ func (s *Server) applySettingsSideEffects(r *http.Request, sec string, raw []byt
 		if v.Enabled {
 			act, st = "enable", "start"
 		}
-		_ = s.App.Exec.SystemEffect(ctx, "systemctl", act, "smbd")
-		_ = s.App.Exec.SystemEffect(ctx, "systemctl", st, "smbd")
+		if jsonHas(raw, "enabled") { // same: only act on an explicit toggle
+			_ = s.App.Exec.SystemEffect(ctx, "systemctl", act, "smbd")
+			_ = s.App.Exec.SystemEffect(ctx, "systemctl", st, "smbd")
+		}
 		_ = s.App.Mgr.ApplyExports(ctx)
 	case "nfs":
 		var v struct {
@@ -619,9 +781,11 @@ func (s *Server) applySettingsSideEffects(r *http.Request, sec string, raw []byt
 		if v.Enabled {
 			act, st = "enable", "start"
 		}
-		_ = s.App.Exec.SystemEffect(ctx, "systemctl", act, "nfs-server")
-		_ = s.App.Exec.SystemEffect(ctx, "systemctl", st, "nfs-server")
-		_ = s.App.Exec.SystemEffect(ctx, "exportfs", "-ra")
+		if jsonHas(raw, "enabled") {
+			_ = s.App.Exec.SystemEffect(ctx, "systemctl", act, "nfs-server")
+			_ = s.App.Exec.SystemEffect(ctx, "systemctl", st, "nfs-server")
+			_ = s.App.Exec.SystemEffect(ctx, "exportfs", "-ra")
+		}
 	case "users":
 		var v struct {
 			Users []model.User `json:"users"`
@@ -633,6 +797,9 @@ func (s *Server) applySettingsSideEffects(r *http.Request, sec string, raw []byt
 				continue
 			}
 			seen[u.Name] = true
+			if !linuxUserRe.MatchString(u.Name) {
+				continue // no option smuggling / absurd names into useradd
+			}
 			_ = s.App.Exec.SystemEffect(ctx, "useradd", "-m", "-s", "/bin/bash", u.Name)
 		}
 	case "network":
@@ -652,16 +819,33 @@ func (s *Server) applySettingsSideEffects(r *http.Request, sec string, raw []byt
 		var y strings.Builder
 		y.WriteString("network:\n  version: 2\n  ethernets:\n")
 		for _, i := range v.Interfaces {
+			// these strings land in a root-owned netplan file that
+			// `netplan apply` parses — nothing unvalidated may pass
+			if !ifaceNameRe.MatchString(i.Name) {
+				continue
+			}
+			if i.GW != "" && net.ParseIP(i.GW) == nil {
+				continue
+			}
 			fmt.Fprintf(&y, "    %s:\n", i.Name)
 			if i.DHCP {
 				y.WriteString("      dhcp4: true\n")
 			} else if i.Addr != "" {
+				if _, _, err := net.ParseCIDR(i.Addr); err != nil {
+					continue // malformed CIDR would corrupt the whole file
+				}
 				fmt.Fprintf(&y, "      addresses: [%s]\n", i.Addr)
 				if i.GW != "" {
 					fmt.Fprintf(&y, "      routes: [{to: default, via: %s}]\n", i.GW)
 				}
-				if len(i.DNS) > 0 {
-					fmt.Fprintf(&y, "      nameservers: {addresses: [%s]}\n", strings.Join(i.DNS, ", "))
+				var dns []string
+				for _, d := range i.DNS {
+					if net.ParseIP(d) != nil {
+						dns = append(dns, d)
+					}
+				}
+				if len(dns) > 0 {
+					fmt.Fprintf(&y, "      nameservers: {addresses: [%s]}\n", strings.Join(dns, ", "))
 				}
 			}
 		}
@@ -679,21 +863,45 @@ func (s *Server) applySettingsSideEffects(r *http.Request, sec string, raw []byt
 func (s *Server) hUserPassword(w http.ResponseWriter, r *http.Request) {
 	user := r.PathValue("name")
 	var body struct {
-		Password string `json:"password"`
+		Password        string `json:"password"`
+		CurrentPassword string `json:"current_password"`
 	}
 	if !decodeJSON(w, r, &body) {
 		return
 	}
 	if user == "root" {
+		// same rules as /api/password: proof of the current credential and
+		// the same minimum strength (this endpoint used to bypass both).
+		if s.App.Auth.IsSet() && !s.App.Auth.Check("root", body.CurrentPassword) {
+			writeErr(w, 403, "current_password_required", "current password is incorrect")
+			return
+		}
+		if len(body.Password) < 6 {
+			writeErr(w, 400, "weak_password", "at least 6 characters")
+			return
+		}
 		if err := s.App.Auth.SetPassword(body.Password); err != nil {
 			writeErr(w, 500, "io", err.Error())
 			return
 		}
+		// rotating the credential revokes every session (auth.key binding);
+		// re-issue this browser's own session so the actor stays logged in
+		s.setSession(w)
 		writeJSON(w, 200, map[string]any{"ok": true, "note": "web admin password updated"})
 		return
 	}
 	if !engine.HasBinary("smbpasswd") {
 		writeErr(w, 503, "not_installed", "samba not installed")
+		return
+	}
+	// names reach smbpasswd argv; "-"-leading values are option injection
+	// (-m<host> retargets the RPC with credential material)
+	if !linuxUserRe.MatchString(user) {
+		writeErr(w, 400, "bad_user", "invalid username")
+		return
+	}
+	if len(body.Password) < 6 {
+		writeErr(w, 400, "weak_password", "at least 6 characters")
 		return
 	}
 	cmd := []string{"-s", "-a", user}
@@ -758,6 +966,12 @@ func (s *Server) hLogs(w http.ResponseWriter, r *http.Request) {
 	if t := r.URL.Query().Get("tail"); t != "" {
 		fmt.Sscanf(t, "%d", &tail)
 	}
+	if tail < 1 {
+		tail = 1
+	}
+	if tail > 5000 { // journalctl -n 100000000 would balloon memory/CPU
+		tail = 5000
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 	var lines []string
@@ -766,7 +980,13 @@ func (s *Server) hLogs(w http.ResponseWriter, r *http.Request) {
 		lines = s.App.Logs("", tail)
 	case strings.HasPrefix(name, "snapraid:") || strings.HasPrefix(name, "mover:"):
 		arr := strings.SplitN(name, ":", 2)[1]
-		lines = s.App.Logs(arr, tail)
+		// engine events log to "parity:<array>" / "mover:<array>" channels;
+		// the UI route name snapraid:<array> is a display alias for parity
+		ch := "mover:" + arr
+		if strings.HasPrefix(name, "snapraid:") {
+			ch = "parity:" + arr
+		}
+		lines = s.App.Logs(ch, tail)
 		if engine.HasBinary("journalctl") && !paths.IsSandbox() {
 			if out, err := s.App.Exec.Run(ctx, "journalctl", "-u", "ubunraid", "--no-pager", "-n", fmt.Sprint(tail), "-o", "short-iso"); err == nil {
 				lines = append(lines, strings.Split(strings.TrimSpace(out), "\n")...)
@@ -822,18 +1042,62 @@ func (s *Server) hPower(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) hAckNotif(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, 200, map[string]any{"acked": s.App.AckNotifications()})
+	var body struct {
+		ID string `json:"id"`
+	}
+	if r.Body != nil { // optional body; absent or "*" acks everything
+		b, _ := io.ReadAll(io.LimitReader(r.Body, 4096))
+		_ = json.Unmarshal(b, &body)
+	}
+	if body.ID == "" || body.ID == "*" {
+		writeJSON(w, 200, map[string]any{"acked": s.App.AckNotifications()})
+		return
+	}
+	writeJSON(w, 200, map[string]any{"acked": s.App.AckNotification(body.ID)})
 }
 
 // ---------- backup / diagnostics ----------
 
+// redactConfigJSON strips credential material from config.json bytes so
+// exports/diagnostics honour the UI's promise that SMTP credentials,
+// webhook tokens and SSH keys never leave the machine.
+func redactConfigJSON(b []byte) ([]byte, bool) {
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, false
+	}
+	if set, _ := m["settings"].(map[string]any); set != nil {
+		if smtp, _ := set["smtp"].(map[string]any); smtp != nil {
+			if s, ok := smtp["password"].(string); ok && s != "" {
+				smtp["password"] = "[redacted]"
+			}
+		}
+		if no, _ := set["notifications"].(map[string]any); no != nil {
+			for _, k := range []string{"webhook_url", "discord_webhook"} {
+				if s, ok := no[k].(string); ok && s != "" {
+					no[k] = "[redacted]"
+				}
+			}
+		}
+	}
+	if users, _ := m["users"].([]any); users != nil {
+		for _, u := range users {
+			if um, _ := u.(map[string]any); um != nil {
+				if k, ok := um["ssh_keys"].([]any); ok && len(k) > 0 {
+					um["ssh_keys"] = []any{"[redacted]"}
+				}
+			}
+		}
+	}
+	out, err := json.MarshalIndent(m, "", "  ")
+	return out, err == nil
+}
+
 func tarGzDir(prefix string, dir string, excludeRe *strings.Replacer) ([]byte, error) {
 	var buf bytes.Buffer
 	gz := newGzipper(&buf)
-	defer gz.Close()
 	tw := tar.NewWriter(gz)
-	defer tw.Close()
-	return buf.Bytes(), filepath.Walk(dir, func(p string, info os.FileInfo, err error) error {
+	werr := filepath.Walk(dir, func(p string, info os.FileInfo, err error) error {
 		if err != nil || info.IsDir() {
 			return nil
 		}
@@ -842,18 +1106,32 @@ func tarGzDir(prefix string, dir string, excludeRe *strings.Replacer) ([]byte, e
 		if strings.Contains(rel, "passwd") || strings.Contains(rel, "hmac") {
 			return nil // never ship credentials in backups
 		}
-		f, err := os.Open(p)
+		data, err := os.ReadFile(p)
 		if err != nil {
 			return nil
 		}
-		defer f.Close()
-		hdr := &tar.Header{Name: prefix + "/" + rel, Mode: 0o600, Size: info.Size(), ModTime: info.ModTime()}
+		if rel == "config.json" { // secrets live inside the config, not in their own file
+			if red, ok := redactConfigJSON(data); ok {
+				data = red
+			} else {
+				return nil // unparseable: export nothing rather than raw
+			}
+		}
+		hdr := &tar.Header{Name: prefix + "/" + rel, Mode: 0o600, Size: int64(len(data)), ModTime: info.ModTime()}
 		if err := tw.WriteHeader(hdr); err != nil {
 			return nil
 		}
-		_, _ = io.Copy(tw, f)
+		_, _ = tw.Write(data)
 		return nil
 	})
+	// close writers BEFORE reading buf, or the archive is empty
+	if err := tw.Close(); err != nil && werr == nil {
+		werr = err
+	}
+	if err := gz.Close(); err != nil && werr == nil {
+		werr = err
+	}
+	return buf.Bytes(), werr
 }
 
 func (s *Server) hBackupExport(w http.ResponseWriter, r *http.Request) {
@@ -871,13 +1149,56 @@ func (s *Server) hBackupImport(w http.ResponseWriter, r *http.Request) {
 	_ = r.ParseMultipartForm(32 << 20)
 	f, _, err := r.FormFile("file")
 	if err != nil {
-		writeErr(w, 400, "no_file", "multipart 'file' required (tar.gz)")
+		f, _, err = r.FormFile("archive") // the SPA posts the part as 'archive'
+	}
+	if err != nil {
+		writeErr(w, 400, "no_file", "multipart 'file' (or 'archive') required (tar.gz)")
 		return
 	}
 	defer f.Close()
-	n, err := untarGzLimit(f, paths.Etc(), 64<<20)
+	// Stage outside the live tree, validate, only then swap: a bad archive
+	// must never clobber a working config in place.
+	stage := paths.Etc() + ".import"
+	_ = os.RemoveAll(stage)
+	if err := os.MkdirAll(stage, 0o700); err != nil {
+		writeErr(w, 500, "import", err.Error())
+		return
+	}
+	n, err := untarGzLimit(f, stage, 64<<20)
 	if err != nil {
+		os.RemoveAll(stage)
 		writeErr(w, 400, "import", err.Error())
+		return
+	}
+	if b, err := os.ReadFile(filepath.Join(stage, "config.json")); err == nil {
+		var cand model.Config
+		if err := json.Unmarshal(b, &cand); err != nil {
+			os.RemoveAll(stage)
+			writeErr(w, 400, "bad_config", "config.json: "+err.Error())
+			return
+		}
+		cand.ApplyDefaults()
+		if err := cand.Validate(); err != nil {
+			os.RemoveAll(stage)
+			writeErr(w, 400, "bad_config", err.Error())
+			return
+		}
+	}
+	live := paths.Etc()
+	err = filepath.Walk(stage, func(p string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() {
+			return nil
+		}
+		rel, _ := filepath.Rel(stage, p)
+		target := filepath.Join(live, rel)
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			return err
+		}
+		return os.Rename(p, target)
+	})
+	os.RemoveAll(stage)
+	if err != nil {
+		writeErr(w, 500, "import", err.Error())
 		return
 	}
 	if err := s.App.ReloadCfg(); err != nil {
@@ -920,9 +1241,17 @@ func (s *Server) hDiagnostics(w http.ResponseWriter, r *http.Request) {
 			return nil
 		}
 		b, err := os.ReadFile(p)
-		if err == nil {
-			add("config/"+rel, string(b))
+		if err != nil {
+			return nil
 		}
+		if rel == "config.json" { // same redaction as backup export
+			if red, ok := redactConfigJSON(b); ok {
+				b = red
+			} else {
+				b = []byte("{\"redacted\": \"config.json unparseable\"}")
+			}
+		}
+		add("config/"+rel, string(b))
 		return nil
 	})
 	_ = zw.Close()
@@ -953,6 +1282,10 @@ func (s *Server) hDockerContainers(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) hDockerAction(w http.ResponseWriter, r *http.Request) {
 	id, action := r.PathValue("id"), r.PathValue("action")
+	if !dockerIDRe.MatchString(id) {
+		writeErr(w, 400, "bad_id", "invalid container id")
+		return
+	}
 	var err error
 	switch action {
 	case "start", "stop", "restart":
@@ -1068,6 +1401,38 @@ func (s *Server) hDockerApps(w http.ResponseWriter, r *http.Request) {
 }
 
 var vmNameRe = regexp.MustCompile(`^[A-Za-z0-9_.\-]{1,64}$`)
+
+// container ids go verbatim into the docker socket API path — keep them to
+// the character set docker itself issues (no '?', '../', '%' tricks).
+var dockerIDRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.\-]{0,127}$`)
+
+// POSIX username rule for useradd (rejects leading '-', option smuggling).
+var linuxUserRe = regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`)
+
+// jsonHas reports whether the JSON object carries a nested key path, so
+// service toggles only act on payloads that actually mention them.
+func jsonHas(raw []byte, path ...string) bool {
+	var m map[string]json.RawMessage
+	if json.Unmarshal(raw, &m) != nil {
+		return false
+	}
+	for i, k := range path {
+		v, ok := m[k]
+		if !ok {
+			return false
+		}
+		if i == len(path)-1 {
+			return true
+		}
+		if json.Unmarshal(v, &m) != nil {
+			return false
+		}
+	}
+	return false
+}
+
+// netplan interface names: kernel-style only, never YAML structural chars.
+var ifaceNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.\-]{0,15}$`)
 
 // hVMDomains implements GET /api/vm/domains (API.md) via virsh.
 func (s *Server) hVMDomains(w http.ResponseWriter, r *http.Request) {

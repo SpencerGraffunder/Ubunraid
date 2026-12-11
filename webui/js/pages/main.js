@@ -288,6 +288,10 @@ function cacheTableHtml(a) {
         )
         .join('')}</tbody></table>`
     : '<p class="tiny muted">No cache devices assigned — new writes go straight to the array disks.</p>';
+  const missingBar = a.cache?.missing
+    ? `<div class="warn-box" style="margin-bottom:.5rem">${icon('hdd-x')} A cache device is missing — the pool runs without that tier and cache contents were lost (cache is not parity-protected).
+       <button class="btn sm dgr" data-act="replace-cache" data-array="${esc(a.name)}">${icon('swap')} Replace cache disk</button></div>`
+    : '';
   const bootfree = bf?.offered
     ? `<div class="field" style="grid-template-columns:1fr auto">
         <span class="lbl">Use free space on the boot drive as cache
@@ -298,7 +302,7 @@ function cacheTableHtml(a) {
     : store.isUsb()
       ? '<p class="tiny muted">Boot-drive cache is unavailable while booted from USB (wear protection).</p>'
       : '';
-  return `${rows}${bootfree}`;
+  return `${missingBar}${rows}${bootfree}`;
 }
 
 function freePoolTable() {
@@ -445,6 +449,7 @@ export function mount(ctx, root) {
           toast(`Mover started for ${t.dataset.array}`, { level: 'info' });
         }),
         rebuild: (t) => rebuildDialog(t.dataset.array, t.dataset.slot),
+        'replace-cache': (t) => replaceCacheDialog(t.dataset.array),
         'array-menu': (t) => arrayMenu(t.dataset.array),
         identify: async (t) => {
           t.classList.add('wait');
@@ -614,6 +619,29 @@ function moverDialog(name, parent) {
       toast('Mover schedule saved', { level: 'ok' });
       return true;
     } });
+}
+
+function replaceCacheDialog(array) {
+  const free = store.freeDevices();
+  const fields = [
+    { k: 'device_id', l: 'New cache device', t: 'select',
+      opts: free.map((d) => ({ v: d.id, l: `${d.model} — ${fmtBytes(d.size_b)} (${d.dev})` })),
+      hint: free.length ? 'The device is formatted and joins the pool immediately.' : 'No free device available' },
+  ];
+  dialog({
+    title: `Replace cache disk on ${array}`,
+    body: formHtml(fields, { device_id: free[0]?.id || '' }) +
+      `<div class="warn-box" style="margin-top:1rem">${icon('alert')} The old cache contents are gone for good — cache is not parity-protected. Files already moved to the array are unaffected.</div>`,
+    okLabel: 'Format & join pool',
+    onMount: (d) => wireForm(d.body),
+    onOk: async (d) => {
+      const v = readForm(d.body, fields);
+      if (!v.device_id) throw new Error('Pick a device');
+      await api.replaceCache(array, v.device_id);
+      toast(`Cache replaced on ${array}`, { level: 'ok' });
+      return true;
+    },
+  });
 }
 
 function rebuildDialog(array, slot) {

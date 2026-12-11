@@ -13,7 +13,26 @@ import (
 	"github.com/SpencerGraffunder/Ubunraid/daemon/internal/model"
 )
 
-func (a *App) PollDevicesNow() { a.PollDevices() }
+// PollDevicesNow refreshes the device cache unless a scan just ran
+// (multi-tab UIs hammer GET /api/devices; a full lsblk/udev walk per request
+// is pure waste — 1.5 s of staleness is invisible to the UI). Watchers/tests
+// that need an immediate rescan simply call again after that window.
+func (a *App) PollDevicesNow() {
+	a.mu.Lock()
+	fresh := time.Since(a.lastScanAt) < 1500*time.Millisecond
+	a.mu.Unlock()
+	if fresh {
+		return
+	}
+	a.PollDevices()
+}
+
+// PollDevicesForce rescans regardless of the freshness window — operations
+// targeting a device the operator just plugged in must not be vetoed by
+// "we scanned two seconds ago".
+func (a *App) PollDevicesForce() {
+	a.PollDevices()
+}
 
 func (a *App) ReloadCfg() error {
 	cfg, err := model.Load(a.cfgPath)
