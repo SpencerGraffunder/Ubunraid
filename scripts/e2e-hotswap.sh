@@ -54,8 +54,12 @@ DPID=""
 cleanup() {
   echo "--- cleanup"
   [ -n "$DPID" ] && kill "$DPID" 2>/dev/null
+  # mergerfs daemonizes: it outlives the killed ubunraid daemon and pins
+  # every member mount (leaked FUSE orphans held deleted loops hostage)
+  for p in $(pgrep -f "mergerfs .*$SBX/mnt"); do kill "$p" 2>/dev/null; done
+  sleep 1
   for m in $(sort -r <(grep "^$SBX/mnt" /proc/mounts | awk '{print $2}') 2>/dev/null); do umount -l "$m" 2>/dev/null; done
-  for f in $SBX/disks/*.img; do [ -e "$f" ] || continue; for l in $(losetup -j "$f" | cut -d: -f1); do losetup -d "$l" 2>/dev/null; done; done
+  for f in $SBX/disks/*.img; do [ -e "$f" ] || continue; for l in $(losetup -j "$f" | cut -d: -f1); do losetup -d "$l"; done; done
   [ -n "${KEEP_ON_FAIL:-}" ] || rm -rf $SBX
 }
 trap cleanup EXIT
