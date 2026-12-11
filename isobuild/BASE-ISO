@@ -1,0 +1,6 @@
+# Pinned base image for the Ubunraid ISO pipeline
+# Verified 2026-12-10 against https://releases.ubuntu.com/26.04.1/SHA256SUMS
+name: ubuntu-26.04.1-live-server-amd64.iso
+url: https://releases.ubuntu.com/26.04.1/ubuntu-26.04.1-live-server-amd64.iso
+size_bytes: 2927861760
+sha256: cc8a95cde20f6ced61a322420de00f10cc3c90ced545daa46cb9c1a117f1d927

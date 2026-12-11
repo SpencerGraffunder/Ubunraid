@@ -1,0 +1,72 @@
+[
+ {
+  "name": "media",
+  "array": "array1",
+  "used_b": 1900000000000,
+  "comments": "Movies and TV — Plex library",
+  "export": "enabled",
+  "security": "public",
+  "cache": "prefer",
+  "alerting": false
+ },
+ {
+  "name": "photos",
+  "array": "array1",
+  "used_b": 900000000000,
+  "comments": "Immich originals",
+  "export": "enabled",
+  "security": "secure",
+  "cache": "only",
+  "alerting": false
+ },
+ {
+  "name": "backup",
+  "array": "array1",
+  "used_b": 600000000000,
+  "comments": "Restic repos — no network export",
+  "export": "disabled",
+  "security": "private",
+  "cache": "disable",
+  "alerting": false
+ },
+ {
+  "name": "videos",
+  "array": "array2",
+  "used_b": 11200000000000,
+  "comments": "",
+  "export": "auto",
+  "security": "public",
+  "cache": "prefer",
+  "alerting": false
+ },
+ {
+  "name": "iso",
+  "array": "array2",
+  "used_b": 400000000000,
+  "comments": "Installer images",
+  "export": "enabled",
+  "security": "secure",
+  "cache": "only",
+  "alerting": false
+ },
+ {
+  "name": "www",
+  "array": "array2",
+  "used_b": 20000000000,
+  "comments": "nginx web root",
+  "export": "enabled",
+  "security": "private",
+  "cache": "avoid",
+  "alerting": false
+ },
+ {
+  "name": "vm-disk",
+  "array": "array2",
+  "used_b": 18400000000000,
+  "comments": "VM qcow2 images — nearly full",
+  "export": "disabled",
+  "security": "private",
+  "cache": "disable",
+  "alerting": true
+ }
+]

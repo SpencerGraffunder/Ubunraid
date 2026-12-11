@@ -1,0 +1,7 @@
+{
+ "export": "auto",
+ "security": "public",
+ "cache": "prefer",
+ "enabledisk": true,
+ "include_hidden": false
+}

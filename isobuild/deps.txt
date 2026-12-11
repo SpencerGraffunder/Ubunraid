@@ -1,0 +1,22 @@
+# ubunraid runtime dependency list (single source of truth).
+#
+# This is the Depends: list declared by the `ubunraid` package (see
+# fixtures/stub-deb/DEBIAN/control.in) and the seed list that
+# build-pool.sh resolves into the closed offline pool.
+#
+# One package name per line. '#' starts a comment.
+#
+# NOTE: the *stub* package (fixtures/stub-deb) additionally needs python3 to
+# serve the placeholder API; python3 is part of the ubuntu-server base image
+# (verified in casper/ubuntu-server-minimal.ubuntu-server.manifest.full:
+# python3 3.14.3-0ubuntu2), so it is not listed here -- the real Go binary
+# will not need it either.
+snapraid
+mergerfs
+smartmontools
+samba
+smbclient
+samba-common-bin
+zram-tools
+msmtp
+adduser

@@ -1,0 +1,19 @@
+# Match-all DHCP drop-in (ARCHITECTURE.md "First boot network-ready").
+#
+# The real ubunraid package installs this as /etc/netplan/90-ubunraid.yaml
+# (mode 0600) and ubunraid-firstboot.service re-asserts it, so a disk moved
+# into another machine still gets DHCP on whatever its NICs are.
+#
+# The stub deliberately ships it OUTSIDE /etc/netplan: the autoinstall seed
+# already writes an equivalent match-all config, and two overlapping dhcp4
+# sections (installer's + this one) would both claim the same interface.
+network:
+  version: 2
+  renderer: networkd
+  ethernets:
+    ubunraid-all-en:
+      match:
+        name: "e*"
+      dhcp4: true
+      dhcp6: false
+      optional: true

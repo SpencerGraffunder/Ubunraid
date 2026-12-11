@@ -1,0 +1,13 @@
+{
+ "ack_threshold": "info",
+ "webhook_url": "",
+ "discord_webhook": "",
+ "telegram": "",
+ "smtp_use": true,
+ "parity_summary": true,
+ "alerts": {
+  "temp_warn": 40,
+  "temp_crit": 50,
+  "fill_warn": 90
+ }
+}

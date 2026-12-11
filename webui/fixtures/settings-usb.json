@@ -1,0 +1,9 @@
+{
+ "mode": "auto",
+ "measures": {
+  "journald_volatile": true,
+  "log_tmpfs": true,
+  "zram": true,
+  "batched_state": true
+ }
+}

@@ -1,0 +1,35 @@
+[
+ {
+  "name": "immich",
+  "app": "Immich",
+  "image": "ghcr.io/immich-app/immich-server:release",
+  "overview": "Self-hosted photos",
+  "category": "Photography",
+  "website": "https://immich.app",
+  "support": "https://discord.gg/immich",
+  "project": "immich",
+  "installed": true
+ },
+ {
+  "name": "jellyfin",
+  "app": "Jellyfin",
+  "image": " jellyfin/jellyfin:latest",
+  "overview": "Media server",
+  "category": "Media Server",
+  "website": "https://jellyfin.org",
+  "support": "",
+  "project": "",
+  "installed": false
+ },
+ {
+  "name": "restic-restores",
+  "app": "Restic",
+  "image": "restic/restic:latest",
+  "overview": "Backups (CLI)",
+  "category": "Backup",
+  "website": "https://restic.net",
+  "support": "",
+  "project": "",
+  "installed": false
+ }
+]

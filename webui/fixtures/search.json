@@ -1,0 +1,64 @@
+{
+ "hits": [
+  {
+   "page": "Main",
+   "label": "array1 (array)",
+   "href": "#/Main#array1"
+  },
+  {
+   "page": "Main",
+   "label": "array2 (array)",
+   "href": "#/Main#array2"
+  },
+  {
+   "page": "Shares",
+   "label": "media (share)",
+   "href": "#/Shares#media"
+  },
+  {
+   "page": "Shares",
+   "label": "photos (share)",
+   "href": "#/Shares#photos"
+  },
+  {
+   "page": "Shares",
+   "label": "backup (share)",
+   "href": "#/Shares#backup"
+  },
+  {
+   "page": "Shares",
+   "label": "videos (share)",
+   "href": "#/Shares#videos"
+  },
+  {
+   "page": "Shares",
+   "label": "iso (share)",
+   "href": "#/Shares#iso"
+  },
+  {
+   "page": "Shares",
+   "label": "www (share)",
+   "href": "#/Shares#www"
+  },
+  {
+   "page": "Shares",
+   "label": "vm-disk (share)",
+   "href": "#/Shares#vm-disk"
+  },
+  {
+   "page": "Docker",
+   "label": "immich (container)",
+   "href": "#/Docker#immich"
+  },
+  {
+   "page": "Docker",
+   "label": "immich-db (container)",
+   "href": "#/Docker#immich-db"
+  },
+  {
+   "page": "Docker",
+   "label": "filebrowser (container)",
+   "href": "#/Docker#filebrowser"
+  }
+ ]
+}

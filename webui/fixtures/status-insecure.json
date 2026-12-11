@@ -1,0 +1,5 @@
+{
+ "need_password": false,
+ "insecure": true,
+ "version": "0.1.0"
+}

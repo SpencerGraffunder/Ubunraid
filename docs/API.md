@@ -179,3 +179,15 @@ Client keeps last snapshot; on gap/`retry` does `GET /api/state`.
 
 `/api/update*` (OTA), `/api/encript*` (disk encryption), `/api/ap*` (wireless),
 `/api/wol`, `/api/vpn`, `apikey` CRUD, FTP settings writes.
+
+## Implementation status notes (2026-12-10)
+
+- `POST /api/docker/apps` (container create-from-form) and
+  `POST /api/vm/domains` (XML-lite create) are contract slots the UI
+  submits to but the daemon has not provisioned yet; they answer
+  `405`/`404` with the standard error envelope (M2 milestones).
+  Everything the pages call today — `GET /api/docker/apps`,
+  `GET /api/vm/domains`, `POST /api/vm/domains/{name}/{action}`,
+  `POST /api/vm/install` — is live.
+- Unknown `/api/*` paths always answer with the JSON error envelope
+  (`404 not_found`), never the SPA fallback HTML.

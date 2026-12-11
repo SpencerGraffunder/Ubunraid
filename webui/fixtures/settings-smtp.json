@@ -1,0 +1,9 @@
+{
+ "enabled": true,
+ "host": "smtp.internal.example",
+ "port": 587,
+ "user": "ubunraid@example.com",
+ "password": "",
+ "from": "ubunraid@example.com",
+ "tls": "starttls"
+}

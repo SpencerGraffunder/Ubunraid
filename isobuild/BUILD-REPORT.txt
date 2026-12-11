@@ -1,0 +1,193 @@
+# Ubunraid ISO build report
+
+generated: 2026-12-11T02:06:31Z
+host:      Linux 7.0.0-44-generic x86_64 (Ubuntu 26.04.1 LTS)
+xorriso:   xorriso 1.5.6
+
+## inputs
+
+base ISO:        /home/graffunder/Ubunraid-lab/ubuntu-26.04.1-live-server-amd64.iso
+base sha256:     cc8a95cde20f6ced61a322420de00f10cc3c90ced545daa46cb9c1a117f1d927
+verified:        yes, against /home/graffunder/Ubunraid-lab/Ubunraid/isobuild/BASE-ISO
+version:         0.1.0
+volume id:       UBUNRAID-0.1.0
+output ISO:      /home/graffunder/Ubunraid-lab/iso-work/out/ubunraid-0.1.0-real-amd64.iso (2978705408 bytes)
+
+## bootloader layout discovered in THIS base ISO
+
+ISOLINUX/SYSLINUX: none -- no isolinux/ directory and no isolinux.bin
+  El Torito image in this base ISO, so there is no isolinux.cfg to patch.
+BIOS path:       grub-pc El Torito image (boot info: 1  boot-info-table grub2-boot-info)
+EFI path:        hidden EFI El Torito image = appended GPT partition 2
+                 (type GUID c12a7328-f81f-11d2-ba4b-00a0c93ec93b = ESP)
+                 EFI/boot on the ISO9660 side: bootx64.efi mmx64.efi grubx64.efi 
+                 grubx64.efi carries an embedded prefix (./boot=/ubuntuserver) and
+                 reads /boot/grub/grub.cfg, so that one file serves BIOS and EFI.
+Joliet:          base ISO mounts with nojoliet -> rebuilt with -r (Rock Ridge) only
+System area:     MBR protective-msdos-label grub2-mbr cyl-align-off GPT
+GPT partitions:  ISO9660, Appended2, Gap1
+
+Decision: a single boot/grub/grub.cfg edit serves both paths. The
+Ubunraid entry becomes menuentry 0 with timeout 5 and
+  autoinstall "ds=nocloud;s=/cdrom/nocloud/" subiquity.autoinstallpath=/cdrom/autoinstall.yaml console=tty1 console=ttyS0,115200n8
+  ... plus " ---" last. The ds= value is quoted because GRUB
+  splits a command line on an unquoted semicolon, which would
+  silently drop every argument after it.
+
+## xorriso reproduction
+
+derived from: xorriso -indev ubuntu-26.04.1-live-server-amd64.iso -report_el_torito as_mkisofs
+used verbatim except for -V, then -r and -V UBUNRAID-0.1.0 appended:
+
+  xorriso -as mkisofs \
+    --modification-date=2026082605031200 \
+    --grub2-mbr \
+    --interval:local_fs:0s-15s:zero_mbrpt,zero_gpt:/home/graffunder/Ubunraid-lab/ubuntu-26.04.1-live-server-amd64.iso \
+    --protective-msdos-label \
+    -partition_cyl_align \
+    off \
+    -partition_offset \
+    16 \
+    --mbr-force-bootable \
+    -append_partition \
+    2 \
+    28732ac11ff8d211ba4b00a0c93ec93b \
+    --interval:local_fs:5707520d-5717815d::/home/graffunder/Ubunraid-lab/ubuntu-26.04.1-live-server-amd64.iso \
+    -appended_part_as_gpt \
+    -iso_mbr_part_type \
+    a2a0d0ebe5b9334487c068b6b72699c7 \
+    -c \
+    /boot.catalog \
+    -b \
+    /boot/grub/i386-pc/eltorito.img \
+    -no-emul-boot \
+    -boot-load-size \
+    4 \
+    -boot-info-table \
+    --grub2-boot-info \
+    -eltorito-alt-boot \
+    -e \
+    --interval:appended_partition_2_start_1426880s_size_10296d:all:: \
+    -no-emul-boot \
+    -boot-load-size \
+    10296 \
+    -r -V 'UBUNRAID-0.1.0' -o ubunraid-0.1.0-real-amd64.iso /home/graffunder/Ubunraid-lab/iso-work/build/tree
+
+(El Torito + system area of the output match the base ISO; see the
+diff below -- only LBA positions and the volume id change.)
+
+## seed
+
+files in ISO:    /nocloud/{meta-data,user-data},
+                 /nocloud-small/{meta-data,user-data},
+                 /autoinstall.yaml, /autoinstall-small.yaml
+kernel cmdline:  autoinstall "ds=nocloud;s=/cdrom/nocloud/" subiquity.autoinstallpath=/cdrom/autoinstall.yaml console=tty1 console=ttyS0,115200n8
+                 casper mounts the boot medium at /cdrom, so the seed
+                 dir inside the ISO (/nocloud/) is /cdrom/nocloud/ there.
+
+Why two references: in cloud-init 26.1-0ubuntu3~26.04.1 the local NoCloud datasource
+accepts a seedfrom of http(s):// or ftp(s):// only (DataSourceNoCloud
+_load_data: "if not seedfound: return False"), so a plain path like
+/cdrom/nocloud/ is reported unusable. Subiquity (subiquity_7403.snap) has its own
+select_autoinstall() search, of which #2 is the kernel argument
+subiquity.autoinstallpath= and #5 is /cdrom/autoinstall.yaml -- both of
+which point at the copy this build puts at the ISO root. The NoCloud
+argument is kept: it is what the spec asks for, it is harmless, and if
+cloud-init ever supports path seeds it yields the identical result.
+interactive:     []
+root size:       30G (small-disk seed: -1)
+identity:        user ubunraid, password = random sha512-crypt discarded at
+                 build time (/home/graffunder/Ubunraid-lab/iso-work/build/identity-secret.txt, mode 600), account re-locked by
+                 late-commands; the web UI owns real credentials.
+
+## pool
+
+source:          /home/graffunder/Ubunraid-lab/iso-work/pool-real
+in ISO:          /pool/ubunraid (126 debs, Packages.gz + Release, flat repo)
+apt line:        deb [trusted=yes] file:/pool/ubunraid ./
+note:            Ubuntu occupies /pool/{main,restricted} with its own
+                 dists/resolute repo, hence the /pool/ubunraid subtree.
+
+## boot layout diff (base vs output)
+
+```
+1c1
+< El Torito catalog  : 798  1
+---
+> El Torito catalog  : 469  1
+4,5c4,5
+< El Torito boot img :   1  BIOS  y   none  0x0000  0x00      4         799
+< El Torito boot img :   2  UEFI  y   none  0x0000  0x00  10296     1426880
+---
+> El Torito boot img :   1  BIOS  y   none  0x0000  0x00      4         470
+> El Torito boot img :   2  UEFI  y   none  0x0000  0x00  10296     1451706
+```
+
+## full base boot report
+
+```
+=== xorriso -report_el_torito plain ===
+El Torito catalog  : 798  1
+El Torito cat path : /boot.catalog
+El Torito images   :   N  Pltf  B   Emul  Ld_seg  Hdpt  Ldsiz         LBA
+El Torito boot img :   1  BIOS  y   none  0x0000  0x00      4         799
+El Torito boot img :   2  UEFI  y   none  0x0000  0x00  10296     1426880
+El Torito img path :   1  /boot/grub/i386-pc/eltorito.img
+El Torito img opts :   1  boot-info-table grub2-boot-info
+El Torito img blks :   2  2574
+
+=== xorriso -report_system_area plain ===
+System area options: 0x00004201
+System area summary: MBR protective-msdos-label grub2-mbr cyl-align-off GPT
+ISO image size/512 : 5718480
+Partition offset   : 16
+MBR heads per cyl  : 0
+MBR secs per head  : 0
+MBR partition table:   N Status  Type        Start       Blocks
+MBR partition      :   1   0x00  0xee            1      5718479
+MBR partition      :   2   0x80  0x00            0            1
+GPT                :   N  Info
+GPT disk GUID      :      d0f82ccb2eeb01458edc4864e9803e98
+GPT entry array    :      2  248  separated
+GPT lba range      :      64  5718416  5718479
+GPT partition name :   1  490053004f003900360036003000
+GPT partname local :   1  ISO9660
+GPT partition GUID :   1  d0f82ccb2eeb01458edd4864e9803e98
+GPT type GUID      :   1  a2a0d0ebe5b9334487c068b6b72699c7
+GPT partition flags:   1  0x1000000000000001
+GPT start and size :   1  64  5707456
+GPT partition name :   2  41007000700065006e006400650064003200
+GPT partname local :   2  Appended2
+GPT partition GUID :   2  d0f82ccb2eeb01458ede4864e9803e98
+GPT type GUID      :   2  28732ac11ff8d211ba4b00a0c93ec93b
+GPT partition flags:   2  0x0000000000000000
+GPT start and size :   2  5707520  10296
+GPT partition name :   3  4700610070003100
+GPT partname local :   3  Gap1
+GPT partition GUID :   3  d0f82ccb2eeb01458edf4864e9803e98
+GPT type GUID      :   3  a2a0d0ebe5b9334487c068b6b72699c7
+GPT partition flags:   3  0x1000000000000001
+GPT start and size :   3  5717816  600
+
+=== xorriso -report_el_torito as_mkisofs (reproduction flags) ===
+-V 'Ubuntu-Server 26.04.1 LTS amd64'
+--modification-date='2026082605031200'
+--grub2-mbr --interval:local_fs:0s-15s:zero_mbrpt,zero_gpt:'/home/graffunder/Ubunraid-lab/ubuntu-26.04.1-live-server-amd64.iso'
+--protective-msdos-label
+-partition_cyl_align off
+-partition_offset 16
+--mbr-force-bootable
+-append_partition 2 28732ac11ff8d211ba4b00a0c93ec93b --interval:local_fs:5707520d-5717815d::'/home/graffunder/Ubunraid-lab/ubuntu-26.04.1-live-server-amd64.iso'
+-appended_part_as_gpt
+-iso_mbr_part_type a2a0d0ebe5b9334487c068b6b72699c7
+-c '/boot.catalog'
+-b '/boot/grub/i386-pc/eltorito.img'
+-no-emul-boot
+-boot-load-size 4
+-boot-info-table
+--grub2-boot-info
+-eltorito-alt-boot
+-e '--interval:appended_partition_2_start_1426880s_size_10296d:all::'
+-no-emul-boot
+-boot-load-size 10296
+```

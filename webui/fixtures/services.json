@@ -1,0 +1,22 @@
+{
+ "smb": {
+  "installed": true,
+  "running": true
+ },
+ "nfs": {
+  "installed": false
+ },
+ "docker": {
+  "installed": true,
+  "running": true,
+  "containers": 3,
+  "running_containers": 2
+ },
+ "vm": {
+  "installed": false,
+  "domains": 0
+ },
+ "ftp": {
+  "installed": false
+ }
+}

@@ -1,0 +1,115 @@
+{
+ "cpu_flags": "fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx sse sse2 ssse3 sse4_1 sse4_2 avx avx2 aes ni",
+ "dmidecode": {
+  "System Information": {
+   "Manufacturer": "ASRock",
+   "Product": "B550M-ITX/ac",
+   "Version": "",
+   "Serial": "MF6-B550-0042"
+  },
+  "Base Board Information": {
+   "Manufacturer": "ASRock",
+   "Product": "B550M-ITX/ac",
+   "BIOS Vendor": "American Megatrends",
+   "BIOS Version": "P3.20"
+  },
+  "Memory Device": [
+   {
+    "Array - Location": "Motherboard",
+    "Size": "16 GB",
+    "Type": "DDR4",
+    "Speed": "3200 MT/s",
+    "Manufacturer": "Crucial"
+   },
+   {
+    "Array - Location": "Motherboard",
+    "Size": "16 GB",
+    "Type": "DDR4",
+    "Speed": "3200 MT/s",
+    "Manufacturer": "Crucial"
+   }
+  ]
+ },
+ "pci": [
+  {
+   "slot": "00:01.0",
+   "class": "VGA compatible controller",
+   "vendor": "Advanced Micro Devices",
+   "device": "Cezanne",
+   "driver": "amdgpu"
+  },
+  {
+   "slot": "00:01.1",
+   "class": "Audio device",
+   "vendor": "Advanced Micro Devices",
+   "device": "Vangogh",
+   "driver": "snd_hda_pci"
+  },
+  {
+   "slot": "03:00.0",
+   "class": "Non-Volatile memory controller",
+   "vendor": "Samsung",
+   "device": "PM9A1 NVMe",
+   "driver": "nvme"
+  },
+  {
+   "slot": "05:00.0",
+   "class": "Ethernet controller",
+   "vendor": "Intel",
+   "device": "I225-V 2.5GbE",
+   "driver": "igc"
+  },
+  {
+   "slot": "06:00.0",
+   "class": "SATA controller",
+   "vendor": "ASMedia",
+   "device": "ASM1166",
+   "driver": "ahci"
+  }
+ ],
+ "usb": [
+  {
+   "bus": "001",
+   "dev": "002",
+   "id": "1d6b:0003",
+   "product": "Linux Foundation 3.0 root hub",
+   "driver": "hub"
+  },
+  {
+   "bus": "002",
+   "dev": "003",
+   "id": "0bda:9210",
+   "product": "Generic Flash Disk (boot)",
+   "driver": "usb-storage"
+  }
+ ],
+ "nvme": [
+  {
+   "dev": "/dev/nvme0",
+   "model": "SAMSUNG MZVL21T0HDLU",
+   "fw": "GXA7801Q",
+   "size_b": 1000000000000,
+   "temp_c": 41,
+   "smart": "PASSED"
+  },
+  {
+   "dev": "/dev/nvme1",
+   "model": "CT2000P3SSD8",
+   "fw": "P9CR302",
+   "size_b": 2000000000000,
+   "temp_c": 39,
+   "smart": "PASSED"
+  }
+ ],
+ "modules": [
+  "mergerfs 2.38.1",
+  "snapraid 13.0",
+  "smbd 4.21",
+  "fuse",
+  "veth",
+  "bridge",
+  "overlay",
+  "br_netfilter"
+ ],
+ "boot_params": "BOOT_IMAGE=/vmlinuz-7.0.0-44-generic root=UUID=6f0f4b94-2f0f-4c1a-9e11-3f0a1c2d3e4f ro quiet net.ifnames=0"
+}

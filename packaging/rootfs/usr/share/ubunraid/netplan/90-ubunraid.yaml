@@ -1,0 +1,18 @@
+# Match-all DHCP drop-in (docs/ARCHITECTURE.md "First boot network-ready").
+#
+# Shipped OUTSIDE /etc/netplan on purpose: the autoinstall seed already writes
+# an equivalent match-all config into /etc/netplan during install, and two
+# overlapping dhcp4:true sections (installer's + this one) would both claim the
+# same interface. This copy is the reference for a disk moved into a machine
+# whose installer did not write one:
+#   install -m 0600 /usr/share/ubunraid/netplan/90-ubunraid.yaml /etc/netplan/ && netplan apply
+network:
+  version: 2
+  renderer: networkd
+  ethernets:
+    ubunraid-all-en:
+      match:
+        name: "e*"
+      dhcp4: true
+      dhcp6: false
+      optional: true

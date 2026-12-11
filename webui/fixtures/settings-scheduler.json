@@ -1,0 +1,21 @@
+{
+ "parity_check": {
+  "month": "12",
+  "day": 1,
+  "hour": 1,
+  "priority": "normal"
+ },
+ "parity_scrub": {
+  "month": "3",
+  "day": 15,
+  "hour": 2,
+  "priority": "low"
+ },
+ "mover": {
+  "month": "*",
+  "day": "*",
+  "hour": 3,
+  "priority": "normal"
+ },
+ "history_retention_days": 120
+}

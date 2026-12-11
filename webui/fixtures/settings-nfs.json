@@ -1,0 +1,9 @@
+{
+ "enabled": false,
+ "mountd_port": 20048,
+ "statd_port": 662,
+ "locked": false,
+ "nfsv3": true,
+ "nfsv4": true,
+ "security": "sys"
+}

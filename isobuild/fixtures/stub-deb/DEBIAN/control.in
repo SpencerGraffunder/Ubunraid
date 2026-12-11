@@ -1,0 +1,19 @@
+Package: ubunraid
+Version: @VERSION@
+Section: admin
+Priority: optional
+Architecture: @ARCH@
+Maintainer: Ubunraid <ubunraid@localhost>
+Homepage: https://example.invalid/ubunraid
+Depends: @DEPS@
+Installed-Size: @INSTALLED_SIZE@
+Description: Ubunraid NAS daemon (STUB build for ISO pipeline E2E)
+ Placeholder package used by the Ubunraid ISO pipeline acceptance test.
+ It declares the real package's dependency list so the offline pool is
+ built from the same metadata the production package will use, and it
+ runs a tiny python3 HTTP server on :80 answering GET /api/status with
+ {"need_password": true, ...} so an installed ISO can be asserted
+ end-to-end over the network.
+ .
+ Replace this .deb with the real ubunraid package (same name, same
+ Depends) in isobuild/pool/ and the pipeline needs no other change.

@@ -1,0 +1,6 @@
+{
+ "lines": [
+  "2026-12-10T18:02:11Z info shim: container a1b2 started",
+  "2026-12-10T17:44:02Z warn container filebrowser exited code 137"
+ ]
+}

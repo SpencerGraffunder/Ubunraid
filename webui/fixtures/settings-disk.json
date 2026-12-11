@@ -1,0 +1,9 @@
+{
+ "default_fs": "ext4",
+ "spinup_groups": false,
+ "spindown_hours": 0,
+ "enable_writecache": false,
+ "enable_trim": true,
+ "tcpdump": false,
+ "max_open_files": 32768
+}

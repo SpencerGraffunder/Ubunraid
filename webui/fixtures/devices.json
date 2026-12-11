@@ -1,0 +1,78 @@
+[
+ {
+  "id": "ata-WDC_WUH722018BLE604_V8J1ZZZZ",
+  "dev": "/dev/sdj",
+  "transport": "sata",
+  "removable": false,
+  "rotational": true,
+  "size_b": 18000000000000,
+  "model": "WDC WUH722018BLE604",
+  "serial": "V8J1ZZZZ",
+  "fs": null,
+  "flags": []
+ },
+ {
+  "id": "ata-WDC_WUH722018BLE604_V8J1WWWW",
+  "dev": "/dev/sdk",
+  "transport": "sata",
+  "removable": false,
+  "rotational": true,
+  "size_b": 18000000000000,
+  "model": "WDC WUH722018BLE604",
+  "serial": "V8J1WWWW",
+  "fs": null,
+  "flags": []
+ },
+ {
+  "id": "ata-SEAGATE_ST12000NM0008-2J4101_ZZZ4AAAA",
+  "dev": "/dev/sdl",
+  "transport": "sata",
+  "removable": false,
+  "rotational": true,
+  "size_b": 12000000000000,
+  "model": "SEAGATE ST12000NM0008-2J4101",
+  "serial": "ZZZ4AAAA",
+  "fs": "ntfs",
+  "flags": [
+   "foreign_fs"
+  ]
+ },
+ {
+  "id": "nvme-CT2000P3SSD8_2312E0A1B2C3",
+  "dev": "/dev/nvme2n1",
+  "transport": "nvme",
+  "removable": false,
+  "rotational": false,
+  "size_b": 2000000000000,
+  "model": "CT2000P3SSD8",
+  "serial": "2312E0A1B2C3",
+  "fs": null,
+  "flags": []
+ },
+ {
+  "id": "usb-JMICLK_Mass_Storage_1234567890ABCDEF",
+  "dev": "/dev/sdm",
+  "transport": "usb",
+  "removable": true,
+  "rotational": true,
+  "size_b": 4000000000000,
+  "model": "JMCLk Mass Storage",
+  "serial": "1234567890ABCDEF",
+  "fs": null,
+  "flags": []
+ },
+ {
+  "id": "ata-SAMSUNG_HD103SJ_S218J1GKZ03119",
+  "dev": "/dev/sdn",
+  "transport": "sata",
+  "removable": false,
+  "rotational": true,
+  "size_b": 1000000000000,
+  "model": "SAMSUNG HD103SJ",
+  "serial": "S218J1GKZ03119",
+  "fs": "ext4",
+  "flags": [
+   "spinstopped"
+  ]
+ }
+]

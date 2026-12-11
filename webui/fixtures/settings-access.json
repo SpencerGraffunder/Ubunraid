@@ -1,0 +1,11 @@
+{
+ "ssh": {
+  "enabled": true,
+  "root": "prohibit-password"
+ },
+ "web": {
+  "port_http": 80,
+  "port_https": 0,
+  "https_enabled": false
+ }
+}

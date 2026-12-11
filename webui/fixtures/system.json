@@ -1,0 +1,123 @@
+{
+ "processes": [
+  {
+   "pid": 1,
+   "user": "root",
+   "cpu": 0,
+   "mem": 0.4,
+   "cmd": "/sbin/init noibrs"
+  },
+  {
+   "pid": 812,
+   "user": "root",
+   "cpu": 0.6,
+   "mem": 1.2,
+   "cmd": "/usr/bin/ubunraid serve"
+  },
+  {
+   "pid": 4211,
+   "user": "root",
+   "cpu": 96.4,
+   "mem": 2.1,
+   "cmd": "snapraid -c /etc/ubunraid/snapraid/array1.conf check -m"
+  },
+  {
+   "pid": 990,
+   "user": "root",
+   "cpu": 0.2,
+   "mem": 0.9,
+   "cmd": "/usr/sbin/smbd --foreground"
+  },
+  {
+   "pid": 1450,
+   "user": "messagebus",
+   "cpu": 0.1,
+   "mem": 0.2,
+   "cmd": "/usr/bin/dbus-daemon --system"
+  },
+  {
+   "pid": 3110,
+   "user": "root",
+   "cpu": 1.4,
+   "mem": 3.6,
+   "cmd": "dockerd"
+  },
+  {
+   "pid": 3221,
+   "user": "root",
+   "cpu": 4.2,
+   "mem": 2.4,
+   "cmd": "containerd-shim-runc-v2 -namespace moby -id a1b2c3d4e5f6"
+  },
+  {
+   "pid": 2010,
+   "user": "root",
+   "cpu": 0,
+   "mem": 0.3,
+   "cmd": "/usr/sbin/fuse-mount mergerfs /mnt/array2"
+  }
+ ],
+ "disk_queue": {
+  "sda": 0.02,
+  "sdb": 0.14,
+  "sdc": 0,
+  "sdd": 0,
+  "sde": 0.41,
+  "sdf": 0.38,
+  "sdg": 0.9,
+  "sdh": 0.44,
+  "nvme0": 0.01,
+  "nvme1": 0.03
+ },
+ "shares_usage": [
+  {
+   "name": "media",
+   "array": "array1",
+   "used_b": 1900000000000,
+   "files": 2900,
+   "newest": "2026-12-10T17:09:27.000Z"
+  },
+  {
+   "name": "photos",
+   "array": "array1",
+   "used_b": 900000000000,
+   "files": 1900,
+   "newest": "2026-12-10T17:26:07.000Z"
+  },
+  {
+   "name": "backup",
+   "array": "array1",
+   "used_b": 600000000000,
+   "files": 1600,
+   "newest": "2026-12-10T17:31:07.000Z"
+  },
+  {
+   "name": "videos",
+   "array": "array2",
+   "used_b": 11200000000000,
+   "files": 12200,
+   "newest": "2026-12-10T14:34:27.000Z"
+  },
+  {
+   "name": "iso",
+   "array": "array2",
+   "used_b": 400000000000,
+   "files": 1400,
+   "newest": "2026-12-10T17:34:27.000Z"
+  },
+  {
+   "name": "www",
+   "array": "array2",
+   "used_b": 20000000000,
+   "files": 1020,
+   "newest": "2026-12-10T17:40:47.000Z"
+  },
+  {
+   "name": "vm-disk",
+   "array": "array2",
+   "used_b": 18400000000000,
+   "files": 19400,
+   "newest": "2026-12-10T12:34:27.000Z"
+  }
+ ]
+}

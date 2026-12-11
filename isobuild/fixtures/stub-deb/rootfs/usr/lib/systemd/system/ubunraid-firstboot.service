@@ -1,0 +1,16 @@
+[Unit]
+Description=Ubunraid first-boot setup (stub)
+Before=ubunraid.service
+After=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# The real unit (ARCHITECTURE.md "First boot network-ready") re-asserts the
+# netplan drop-in, detects ssd vs usb install target, writes
+# /etc/ubunraid/install-target.json and the /etc/issue banner. The stub only
+# leaves a stamp that /api/status reports as firstboot_ok.
+ExecStart=/bin/sh -c 'mkdir -p /run/ubunraid; printf "ok\n" > /run/ubunraid/firstboot.stamp'
+
+[Install]
+WantedBy=multi-user.target

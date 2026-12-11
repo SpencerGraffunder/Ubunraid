@@ -1,0 +1,9 @@
+{
+ "port_http": 80,
+ "port_https": 0,
+ "https_enabled": false,
+ "protected": true,
+ "api_keys": 0,
+ "banner": "",
+ "session_days": 30
+}

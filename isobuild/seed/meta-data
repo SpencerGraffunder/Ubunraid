@@ -1,0 +1,6 @@
+# Ubunraid NoCloud seed metadata.
+# Rendered by isobuild/build-iso.sh -- do not edit the copy on the ISO.
+# cloud-init (NoCloud datasource) requires both meta-data and user-data to
+# exist next to each other; see ISO-PIPELINE.md pitfall (c).
+instance-id: UBUNRAID-@VERSION@@SEED_SUFFIX@
+local-hostname: ubunraid

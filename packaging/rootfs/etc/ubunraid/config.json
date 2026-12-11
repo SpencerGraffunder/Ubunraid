@@ -1,0 +1,10 @@
+{
+  "_comment": "Default Ubunraid configuration shipped by the package. Source of desired state (docs/ARCHITECTURE.md 'On-disk layout'). Edited by the daemon on behalf of the web UI; arrays start empty and first boot asks for a web password.",
+  "arrays": [],
+  "shares": [],
+  "settings": {
+    "mover": { "frequency": "daily", "days": 127, "agedays": 7 },
+    "notifications": { "email": { "enabled": false, "msmtp": "/usr/bin/msmtp" } },
+    "web": { "port": 80, "tls_port": 443, "need_password": true }
+  }
+}

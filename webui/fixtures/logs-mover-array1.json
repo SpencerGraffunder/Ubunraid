@@ -1,0 +1,6 @@
+{
+ "lines": [
+  "2026-12-10T03:00:00Z start agedays=7 excludes=[backup]",
+  "2026-12-10T03:04:12Z moved 412 files (76.5 GB) — ok"
+ ]
+}

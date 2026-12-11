@@ -1,0 +1,6 @@
+{
+ "enabled": false,
+ "default_image_dir": "/mnt/array2/vms",
+ "default_iso_dir": "/mnt/array2/iso",
+ "bridge": "br0"
+}

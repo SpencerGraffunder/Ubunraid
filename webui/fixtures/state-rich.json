@@ -1,0 +1,729 @@
+{
+ "server_time": "2026-12-10T18:41:07Z",
+ "system": {
+  "hostname": "ubunraid",
+  "version": "0.1.0",
+  "mode": "ssd",
+  "ip": [
+   "192.168.4.50",
+   "fd00::1e2b"
+  ],
+  "kernel": "7.0.0-44-generic",
+  "uptime_s": 937542,
+  "cpu": {
+   "model": "AMD Ryzen 5 5600G 6-Core Processor",
+   "cores": 12,
+   "load1": 0.42
+  },
+  "mem": {
+   "total_b": 32000000000,
+   "used_b": 7100000000
+  },
+  "temp_c": 41.5,
+  "parity_active": true,
+  "update": {
+   "available": true,
+   "current": "0.1.0",
+   "latest": "0.2.0"
+  },
+  "boot": {
+   "id": "nvme-SAMSUNG_MZVL21T0HDLU-00B07_S6D0NA0X987654",
+   "dev": "/dev/nvme0n1",
+   "model": "SAMSUNG MZVL21T0HDLU",
+   "transport": "nvme",
+   "removable": false,
+   "size_b": 1000000000000,
+   "used_b": 11000000000,
+   "mount": "/",
+   "parts": 3,
+   "params": "BOOT_IMAGE=/vmlinuz-7.0.0-44-generic root=UUID=6f0f4b94-2f0f-4c1a-9e11-3f0a1c2d3e4f ro quiet net.ifnames=0",
+   "mode": "ssd",
+   "measures": {}
+  }
+ },
+ "arrays": [
+  {
+   "name": "array1",
+   "state": "degraded",
+   "need_sync": true,
+   "fs": "ext4",
+   "sizes": {
+    "total_b": 8000000000000,
+    "used_b": 3400000000000,
+    "free_b": 4600000000000
+   },
+   "parity": [
+    {
+     "slot": "parity",
+     "disk": {
+      "id": "ata-WDC_WD80EFAX-68LHPN0_WN1XXXXX",
+      "dev": "/dev/sda",
+      "transport": "sata",
+      "removable": false,
+      "rotational": true,
+      "size_b": 8000000000000,
+      "model": "WDC WD80EFAX-68LHPN0",
+      "serial": "WN1XXXXX",
+      "vendor": "ATA",
+      "fw": "01.01A01",
+      "temp_c": 38,
+      "smart": "PASSED",
+      "fs": "ext4",
+      "mounted_on": "/mnt/.ubunraid/array1/parity",
+      "used_b": 7550000000000,
+      "free_b": 400000000000,
+      "flags": [
+       "member_of:array1"
+      ],
+      "spin": "active"
+     }
+    },
+    {
+     "slot": "parity2",
+     "disk": null
+    }
+   ],
+   "disks": [
+    {
+     "slot": 1,
+     "disk": {
+      "id": "ata-SEAGATE_ST8000NM000A-2EJ100_ZC30AAAA",
+      "dev": "/dev/sdb",
+      "transport": "sata",
+      "removable": false,
+      "rotational": true,
+      "size_b": 8000000000000,
+      "model": "SEAGATE ST8000NM000A-2EJ100",
+      "serial": "ZC30AAAA",
+      "vendor": "SEAGATE",
+      "fw": "RE04",
+      "temp_c": 36,
+      "smart": "PASSED",
+      "fs": "ext4",
+      "mounted_on": "/mnt/.ubunraid/array1/disk1",
+      "used_b": 3400000000000,
+      "free_b": 4600000000000,
+      "flags": [
+       "member_of:array1"
+      ],
+      "spin": "active"
+     },
+     "emulated": false
+    },
+    {
+     "slot": 2,
+     "disk": null,
+     "emulated": true
+    }
+   ],
+   "cache": {
+    "mode": "devices",
+    "devices": [
+     {
+      "id": "nvme-SAMSUNG_MZVL21T0HDLU-00B07_S6D1NA0X123456",
+      "dev": "/dev/nvme1n1",
+      "transport": "nvme",
+      "removable": false,
+      "rotational": false,
+      "size_b": 1000000000000,
+      "model": "SAMSUNG MZVL21T0HDLU",
+      "serial": "S6D1NA0X123456",
+      "vendor": "ATA",
+      "fw": "01.01A01",
+      "temp_c": 41,
+      "smart": "PASSED",
+      "fs": "ext4",
+      "mounted_on": "/mnt/.ubunraid/array1/cache1",
+      "used_b": 120000000000,
+      "free_b": 880000000000,
+      "flags": [
+       "member_of:array1"
+      ],
+      "spin": "active"
+     }
+    ],
+    "bootfree": {
+     "enabled": false,
+     "offered": true,
+     "size_b": 0,
+     "used_b": 0
+    },
+    "used_b": 120000000000,
+    "free_b": 880000000000
+   },
+   "op": {
+    "action": "check",
+    "pct": 37.4,
+    "mbps": 148.6,
+    "eta_s": 13210,
+    "errors": 2,
+    "repaired": 0,
+    "dry": false,
+    "started": "2026-12-10T12:41:07Z",
+    "run_id": "r-9f2c1"
+   },
+   "last_op": {
+    "action": "sync",
+    "result": "ok",
+    "duration_s": 8120,
+    "at": "2026-12-06T18:41:07.000Z",
+    "errors": 0
+   },
+   "mover": {
+    "schedule": "daily",
+    "days": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "agedays": 7,
+    "last": {
+     "at": "2026-12-10T06:44:27.000Z",
+     "moved_files": 412,
+     "moved_b": 76500000000,
+     "result": "ok"
+    }
+   },
+   "history": [
+    {
+     "at": "2026-12-06T18:41:07.000Z",
+     "action": "sync",
+     "result": "ok",
+     "duration_s": 8120,
+     "errors": 0
+    },
+    {
+     "at": "2026-11-29T18:41:07.000Z",
+     "action": "check",
+     "result": "error",
+     "duration_s": 7310,
+     "errors": 3
+    },
+    {
+     "at": "2026-11-22T18:41:07.000Z",
+     "action": "scrub",
+     "result": "ok",
+     "duration_s": 9210,
+     "errors": 0
+    },
+    {
+     "at": "2026-11-08T18:41:07.000Z",
+     "action": "sync",
+     "result": "ok",
+     "duration_s": 7980,
+     "errors": 0
+    }
+   ]
+  },
+  {
+   "name": "array2",
+   "state": "started",
+   "need_sync": false,
+   "fs": "xfs",
+   "sizes": {
+    "total_b": 64000000000000,
+    "used_b": 31800000000000,
+    "free_b": 32200000000000.004
+   },
+   "parity": [
+    {
+     "slot": "parity",
+     "disk": {
+      "id": "ata-WDC_WU180HCG-68TY9T0_W9PMYYYY",
+      "dev": "/dev/sdc",
+      "transport": "sata",
+      "removable": false,
+      "rotational": true,
+      "size_b": 16000000000000,
+      "model": "WDC WU180HCG-68TY9T0",
+      "serial": "W9PMYYYY",
+      "vendor": "ATA",
+      "fw": "83.00A83",
+      "temp_c": 40,
+      "smart": "PASSED",
+      "fs": "ext4",
+      "mounted_on": "/mnt/.ubunraid/array2/parity",
+      "used_b": 15100000000000,
+      "free_b": 800000000000,
+      "flags": [
+       "member_of:array2"
+      ],
+      "spin": "active"
+     }
+    },
+    {
+     "slot": "parity2",
+     "disk": {
+      "id": "ata-WDC_WU180HCG-68TY9T0_W9PMZZZZ",
+      "dev": "/dev/sdd",
+      "transport": "sata",
+      "removable": false,
+      "rotational": true,
+      "size_b": 16000000000000,
+      "model": "WDC WU180HCG-68TY9T0",
+      "serial": "W9PMZZZZ",
+      "vendor": "ATA",
+      "fw": "83.00A83",
+      "temp_c": 39,
+      "smart": "PASSED",
+      "fs": "ext4",
+      "mounted_on": "/mnt/.ubunraid/array2/parity2",
+      "used_b": 15100000000000,
+      "free_b": 800000000000,
+      "flags": [
+       "member_of:array2"
+      ],
+      "spin": "active"
+     }
+    }
+   ],
+   "disks": [
+    {
+     "slot": 1,
+     "disk": {
+      "id": "ata-TOSHIBA_MG08ACA16TE_23G4S00GFS",
+      "dev": "/dev/sde",
+      "transport": "sata",
+      "removable": false,
+      "rotational": true,
+      "size_b": 16000000000000,
+      "model": "TOSHIBA MG08ACA16TE",
+      "serial": "23G4S00GFS",
+      "vendor": "TOSHIBA",
+      "fw": "AGGA0A06",
+      "temp_c": 37,
+      "smart": "PASSED",
+      "fs": "xfs",
+      "mounted_on": "/mnt/.ubunraid/array2/disk1",
+      "used_b": 6400000000000,
+      "free_b": 9600000000000,
+      "flags": [
+       "member_of:array2"
+      ],
+      "spin": "active"
+     },
+     "emulated": false
+    },
+    {
+     "slot": 2,
+     "disk": {
+      "id": "ata-TOSHIBA_MG08ACA16TE_23G4S00H1A",
+      "dev": "/dev/sdf",
+      "transport": "sata",
+      "removable": false,
+      "rotational": true,
+      "size_b": 16000000000000,
+      "model": "TOSHIBA MG08ACA16TE",
+      "serial": "23G4S00H1A",
+      "vendor": "TOSHIBA",
+      "fw": "AGGA0A06",
+      "temp_c": 38,
+      "smart": "PASSED",
+      "fs": "xfs",
+      "mounted_on": "/mnt/.ubunraid/array2/disk2",
+      "used_b": 7100000000000,
+      "free_b": 8900000000000,
+      "flags": [
+       "member_of:array2"
+      ],
+      "spin": "active"
+     },
+     "emulated": false
+    },
+    {
+     "slot": 3,
+     "disk": {
+      "id": "ata-WDC_WUH722016BLE604_V7J0ABCD",
+      "dev": "/dev/sdg",
+      "transport": "sata",
+      "removable": false,
+      "rotational": true,
+      "size_b": 16000000000000,
+      "model": "WDC WUH722016BLE604",
+      "serial": "V7J0ABCD",
+      "vendor": "ATA",
+      "fw": "01.01A01",
+      "temp_c": 42,
+      "smart": "PASSED",
+      "fs": "xfs",
+      "mounted_on": "/mnt/.ubunraid/array2/disk3",
+      "used_b": 8900000000000,
+      "free_b": 7100000000000,
+      "flags": [
+       "member_of:array2"
+      ],
+      "spin": "active"
+     },
+     "emulated": false
+    },
+    {
+     "slot": 4,
+     "disk": {
+      "id": "ata-WDC_WUH722016BLE604_V7J0DCBA",
+      "dev": "/dev/sdh",
+      "transport": "sata",
+      "removable": false,
+      "rotational": true,
+      "size_b": 16000000000000,
+      "model": "WDC WUH722016BLE604",
+      "serial": "V7J0DCBA",
+      "vendor": "ATA",
+      "fw": "01.01A01",
+      "temp_c": 44,
+      "smart": "PASSED",
+      "fs": "xfs",
+      "mounted_on": "/mnt/.ubunraid/array2/disk4",
+      "used_b": 9400000000000,
+      "free_b": 6600000000000,
+      "flags": [
+       "member_of:array2",
+       "spinning"
+      ],
+      "spin": "active"
+     },
+     "emulated": false
+    }
+   ],
+   "cache": {
+    "mode": "devices+bootfree",
+    "devices": [
+     {
+      "id": "ata-INTEL_SSDSC2KG019T8_PHBY831000RN019D",
+      "dev": "/dev/sdi",
+      "transport": "sata",
+      "removable": false,
+      "rotational": false,
+      "size_b": 1920000000000,
+      "model": "INTEL SSDSC2KG019T8",
+      "serial": "PHBY831000RN019D",
+      "vendor": "INTEL",
+      "fw": "01.01A01",
+      "temp_c": 33,
+      "smart": "PASSED",
+      "fs": "xfs",
+      "mounted_on": "/mnt/.ubunraid/array2/cache1",
+      "used_b": 410000000000,
+      "free_b": 1500000000000,
+      "flags": [
+       "member_of:array2"
+      ],
+      "spin": "active"
+     }
+    ],
+    "bootfree": {
+     "enabled": true,
+     "offered": true,
+     "size_b": 480000000000,
+     "used_b": 190000000000
+    },
+    "used_b": 600000000000,
+    "free_b": 1900000000000
+   },
+   "op": {
+    "action": "idle",
+    "pct": 0,
+    "mbps": 0,
+    "eta_s": 0,
+    "errors": 0,
+    "repaired": 0,
+    "dry": false,
+    "started": null,
+    "run_id": null
+   },
+   "last_op": {
+    "action": "check",
+    "result": "ok",
+    "duration_s": 41210,
+    "at": "2026-12-01T18:41:07.000Z",
+    "errors": 0
+   },
+   "mover": {
+    "schedule": "weekly",
+    "days": [
+     0
+    ],
+    "agedays": 14,
+    "last": {
+     "at": "2026-12-07T18:41:07.000Z",
+     "moved_files": 88,
+     "moved_b": 12400000000,
+     "result": "ok"
+    }
+   },
+   "history": [
+    {
+     "at": "2026-12-01T18:41:07.000Z",
+     "action": "check",
+     "result": "ok",
+     "duration_s": 41210,
+     "errors": 0
+    },
+    {
+     "at": "2026-11-17T18:41:07.000Z",
+     "action": "sync",
+     "result": "ok",
+     "duration_s": 30110,
+     "errors": 0
+    },
+    {
+     "at": "2026-11-03T18:41:07.000Z",
+     "action": "check",
+     "result": "ok",
+     "duration_s": 40980,
+     "errors": 0
+    }
+   ]
+  }
+ ],
+ "shares": [
+  {
+   "name": "media",
+   "array": "array1",
+   "used_b": 1900000000000,
+   "comments": "Movies and TV — Plex library",
+   "export": "enabled",
+   "security": "public",
+   "cache": "prefer",
+   "alerting": false
+  },
+  {
+   "name": "photos",
+   "array": "array1",
+   "used_b": 900000000000,
+   "comments": "Immich originals",
+   "export": "enabled",
+   "security": "secure",
+   "cache": "only",
+   "alerting": false
+  },
+  {
+   "name": "backup",
+   "array": "array1",
+   "used_b": 600000000000,
+   "comments": "Restic repos — no network export",
+   "export": "disabled",
+   "security": "private",
+   "cache": "disable",
+   "alerting": false
+  },
+  {
+   "name": "videos",
+   "array": "array2",
+   "used_b": 11200000000000,
+   "comments": "",
+   "export": "auto",
+   "security": "public",
+   "cache": "prefer",
+   "alerting": false
+  },
+  {
+   "name": "iso",
+   "array": "array2",
+   "used_b": 400000000000,
+   "comments": "Installer images",
+   "export": "enabled",
+   "security": "secure",
+   "cache": "only",
+   "alerting": false
+  },
+  {
+   "name": "www",
+   "array": "array2",
+   "used_b": 20000000000,
+   "comments": "nginx web root",
+   "export": "enabled",
+   "security": "private",
+   "cache": "avoid",
+   "alerting": false
+  },
+  {
+   "name": "vm-disk",
+   "array": "array2",
+   "used_b": 18400000000000,
+   "comments": "VM qcow2 images — nearly full",
+   "export": "disabled",
+   "security": "private",
+   "cache": "disable",
+   "alerting": true
+  }
+ ],
+ "devices": [
+  {
+   "id": "ata-WDC_WUH722018BLE604_V8J1ZZZZ",
+   "dev": "/dev/sdj",
+   "transport": "sata",
+   "removable": false,
+   "rotational": true,
+   "size_b": 18000000000000,
+   "model": "WDC WUH722018BLE604",
+   "serial": "V8J1ZZZZ",
+   "fs": null,
+   "flags": []
+  },
+  {
+   "id": "ata-WDC_WUH722018BLE604_V8J1WWWW",
+   "dev": "/dev/sdk",
+   "transport": "sata",
+   "removable": false,
+   "rotational": true,
+   "size_b": 18000000000000,
+   "model": "WDC WUH722018BLE604",
+   "serial": "V8J1WWWW",
+   "fs": null,
+   "flags": []
+  },
+  {
+   "id": "ata-SEAGATE_ST12000NM0008-2J4101_ZZZ4AAAA",
+   "dev": "/dev/sdl",
+   "transport": "sata",
+   "removable": false,
+   "rotational": true,
+   "size_b": 12000000000000,
+   "model": "SEAGATE ST12000NM0008-2J4101",
+   "serial": "ZZZ4AAAA",
+   "fs": "ntfs",
+   "flags": [
+    "foreign_fs"
+   ]
+  },
+  {
+   "id": "nvme-CT2000P3SSD8_2312E0A1B2C3",
+   "dev": "/dev/nvme2n1",
+   "transport": "nvme",
+   "removable": false,
+   "rotational": false,
+   "size_b": 2000000000000,
+   "model": "CT2000P3SSD8",
+   "serial": "2312E0A1B2C3",
+   "fs": null,
+   "flags": []
+  },
+  {
+   "id": "usb-JMICLK_Mass_Storage_1234567890ABCDEF",
+   "dev": "/dev/sdm",
+   "transport": "usb",
+   "removable": true,
+   "rotational": true,
+   "size_b": 4000000000000,
+   "model": "JMCLk Mass Storage",
+   "serial": "1234567890ABCDEF",
+   "fs": null,
+   "flags": []
+  },
+  {
+   "id": "ata-SAMSUNG_HD103SJ_S218J1GKZ03119",
+   "dev": "/dev/sdn",
+   "transport": "sata",
+   "removable": false,
+   "rotational": true,
+   "size_b": 1000000000000,
+   "model": "SAMSUNG HD103SJ",
+   "serial": "S218J1GKZ03119",
+   "fs": "ext4",
+   "flags": [
+    "spinstopped"
+   ]
+  }
+ ],
+ "notifications": [
+  {
+   "id": "n-101",
+   "at": "2026-12-10T18:35:47.000Z",
+   "level": "error",
+   "category": "parity",
+   "subject": "array1: parity errors found",
+   "description": "Parity-Check reported 2 mismatches at 37.4% (snapraid exit 1). Run Parity-Sync with write corrections after replacing disk 2.",
+   "ack": false
+  },
+  {
+   "id": "n-102",
+   "at": "2026-12-10T17:11:07.000Z",
+   "level": "alert",
+   "category": "disk",
+   "subject": "array1 disk 2 missing",
+   "description": "Device ata-WDC_WD140EDFZ-11A0VA0_V9K2XXXX is not present; disk 2 is emulated. Data is recoverable from parity.",
+   "ack": false
+  },
+  {
+   "id": "n-103",
+   "at": "2026-12-10T16:09:27.000Z",
+   "level": "warn",
+   "category": "disk",
+   "subject": "array2 disk 4 temperature 44 °C",
+   "description": "Above warning threshold (40 °C). Check airflow in bay 4.",
+   "ack": false
+  },
+  {
+   "id": "n-104",
+   "at": "2026-12-10T06:44:27.000Z",
+   "level": "info",
+   "category": "mover",
+   "subject": "array1 mover finished",
+   "description": "Moved 412 files (76.5 GB) from cache to array in 0:04:12.",
+   "ack": true
+  },
+  {
+   "id": "n-105",
+   "at": "2026-12-09T18:47:47.000Z",
+   "level": "info",
+   "category": "update",
+   "subject": "Ubunraid 0.2.0 is available",
+   "description": "Current version 0.1.0. Update channel: stable.",
+   "ack": true
+  },
+  {
+   "id": "n-106",
+   "at": "2026-12-07T18:27:47.000Z",
+   "level": "warn",
+   "category": "system",
+   "subject": "NTP sync lost for 12 minutes",
+   "description": "Server resumed; clock stepped by 4.2 s.",
+   "ack": true
+  }
+ ],
+ "services": {
+  "smb": {
+   "installed": true,
+   "running": true
+  },
+  "nfs": {
+   "installed": false
+  },
+  "docker": {
+   "installed": true,
+   "running": true,
+   "containers": 3,
+   "running_containers": 2
+  },
+  "vm": {
+   "installed": false,
+   "domains": 0
+  },
+  "ftp": {
+   "installed": false
+  }
+ },
+ "settings_sections": [
+  "identification",
+  "display",
+  "access",
+  "web",
+  "smb",
+  "nfs",
+  "share",
+  "disk",
+  "syslog",
+  "smtp",
+  "scheduler",
+  "network",
+  "users",
+  "notifications",
+  "docker",
+  "vm",
+  "usb"
+ ]
+}

@@ -1,0 +1,134 @@
+{
+ "server_time": "2026-12-10T18:41:07Z",
+ "system": {
+  "hostname": "ubunraid",
+  "version": "0.1.0",
+  "mode": "ssd",
+  "ip": [
+   "192.168.4.50",
+   "fd00::1e2b"
+  ],
+  "kernel": "7.0.0-44-generic",
+  "uptime_s": 937542,
+  "cpu": {
+   "model": "AMD Ryzen 5 5600G 6-Core Processor",
+   "cores": 12,
+   "load1": 0.06
+  },
+  "mem": {
+   "total_b": 16000000000,
+   "used_b": 1400000000
+  },
+  "temp_c": 38.2,
+  "parity_active": false,
+  "update": {
+   "available": false,
+   "current": "0.1.0",
+   "latest": null
+  },
+  "boot": {
+   "id": "nvme-SAMSUNG_MZVL21T0HDLU-00B07_S6D0NA0X987654",
+   "dev": "/dev/nvme0n1",
+   "model": "Samsung SSD 870 EVO 500GB",
+   "transport": "nvme",
+   "removable": false,
+   "size_b": 500000000000,
+   "used_b": 9000000000,
+   "mount": "/",
+   "parts": 3,
+   "params": "BOOT_IMAGE=/vmlinuz-7.0.0-44-generic root=UUID=6f0f4b94-2f0f-4c1a-9e11-3f0a1c2d3e4f ro quiet net.ifnames=0",
+   "mode": "ssd",
+   "measures": {}
+  }
+ },
+ "arrays": [],
+ "shares": [],
+ "devices": [
+  {
+   "id": "ata-WDC_WUH722018BLE604_V8J2AAAA",
+   "dev": "/dev/sda",
+   "transport": "sata",
+   "removable": false,
+   "rotational": true,
+   "size_b": 18000000000000,
+   "model": "WDC WUH722018BLE604",
+   "serial": "V8J2AAAA",
+   "fs": null,
+   "flags": []
+  },
+  {
+   "id": "ata-WDC_WUH722018BLE604_V8J2BBBB",
+   "dev": "/dev/sdb",
+   "transport": "sata",
+   "removable": false,
+   "rotational": true,
+   "size_b": 18000000000000,
+   "model": "WDC WUH722018BLE604",
+   "serial": "V8J2BBBB",
+   "fs": null,
+   "flags": []
+  },
+  {
+   "id": "ata-ST2000DM001-1CH164_Z1E0AAAA",
+   "dev": "/dev/sdc",
+   "transport": "sata",
+   "removable": false,
+   "rotational": true,
+   "size_b": 2000000000000,
+   "model": "ST2000DM001-1CH164",
+   "serial": "Z1E0AAAA",
+   "fs": "ntfs",
+   "flags": [
+    "foreign_fs"
+   ]
+  }
+ ],
+ "notifications": [
+  {
+   "id": "n-1",
+   "at": "2026-12-10T18:39:07.000Z",
+   "level": "info",
+   "category": "system",
+   "subject": "No array configured",
+   "description": "Add an array to start using the disks that are present.",
+   "ack": false
+  }
+ ],
+ "services": {
+  "smb": {
+   "installed": true,
+   "running": false
+  },
+  "nfs": {
+   "installed": false
+  },
+  "docker": {
+   "installed": false
+  },
+  "vm": {
+   "installed": false
+  },
+  "ftp": {
+   "installed": false
+  }
+ },
+ "settings_sections": [
+  "identification",
+  "display",
+  "access",
+  "web",
+  "smb",
+  "nfs",
+  "share",
+  "disk",
+  "syslog",
+  "smtp",
+  "scheduler",
+  "network",
+  "users",
+  "notifications",
+  "docker",
+  "vm",
+  "usb"
+ ]
+}

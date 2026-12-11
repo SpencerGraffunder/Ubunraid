@@ -1,0 +1,10 @@
+{
+ "lines": [
+  "[    0.000000] Linux version 7.0.0-44-generic (buildd@lcy02-amd64-042)",
+  "[    0.412318] ACPI: Early table checksum verification disabled",
+  "[    2.109200] nvme nvme0: 16/0/0 default/read/poll queues",
+  "[    4.771003] mergerfs: module loaded",
+  "[   12.204115] igc 0000:05:00.0 eth0: NIC Link is Up 2500 Mbps Full Duplex",
+  "[937542.112200] sd 8:0:0:0: [sdj] Write cache: enabled"
+ ]
+}

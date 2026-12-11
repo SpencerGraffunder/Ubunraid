@@ -1,0 +1,8 @@
+{
+ "lines": [
+  "2026-12-10T18:02:11.221Z info  start",
+  "2026-12-10T18:02:12.004Z warn  DB ping retry 1",
+  "2026-12-10T18:02:13.551Z info  listening on :3001",
+  "2026-12-10T18:12:00.001Z info  microservices: ml finished"
+ ]
+}

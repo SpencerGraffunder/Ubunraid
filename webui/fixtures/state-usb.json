@@ -1,0 +1,420 @@
+{
+ "server_time": "2026-12-10T18:41:07Z",
+ "system": {
+  "hostname": "ubunraid-mini",
+  "version": "0.1.0",
+  "mode": "usb",
+  "ip": [
+   "192.168.1.77"
+  ],
+  "kernel": "7.0.0-44-generic",
+  "uptime_s": 41222,
+  "cpu": {
+   "model": "Intel N100",
+   "cores": 4,
+   "load1": 0.22
+  },
+  "mem": {
+   "total_b": 8000000000,
+   "used_b": 2300000000
+  },
+  "temp_c": 46.1,
+  "parity_active": false,
+  "update": {
+   "available": false,
+   "current": "0.1.0",
+   "latest": null
+  },
+  "boot": {
+   "id": "usb-Generic_Flash_Disk_4A90B1C2",
+   "dev": "/dev/sda",
+   "model": "Generic Flash Disk",
+   "transport": "usb",
+   "removable": true,
+   "size_b": 64000000000,
+   "used_b": 7900000000,
+   "mount": "/",
+   "parts": 2,
+   "params": "BOOT_IMAGE=/vmlinuz-7.0.0-44-generic root=UUID=9a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d ro quiet usb-storage.quirks=0bda:9210:u",
+   "mode": "usb",
+   "measures": {
+    "journald_volatile": {
+     "on": true,
+     "label": "Journal in RAM (Storage=volatile)",
+     "detail": "systemd-journald drop-in"
+    },
+    "log_tmpfs": {
+     "on": true,
+     "label": "/var/log on tmpfs",
+     "detail": "mount unit ubunraid-logtmpfs"
+    },
+    "zram": {
+     "on": true,
+     "label": "zram swap (2 G)",
+     "detail": "zram-tools, swapfile creation blocked"
+    },
+    "batched_state": {
+     "on": true,
+     "label": "Batched state writes",
+     "detail": "history + notifications flushed every 10 min"
+    },
+    "noatime": {
+     "on": true,
+     "label": "Root mounted noatime",
+     "detail": "fstab drop-in"
+    },
+    "skip_usb_smart": {
+     "on": true,
+     "label": "SMART polling off for USB",
+     "detail": "smartd ignore"
+    }
+   }
+  }
+ },
+ "arrays": [
+  {
+   "name": "array1",
+   "state": "degraded",
+   "need_sync": true,
+   "fs": "ext4",
+   "sizes": {
+    "total_b": 8000000000000,
+    "used_b": 3400000000000,
+    "free_b": 4600000000000
+   },
+   "parity": [
+    {
+     "slot": "parity",
+     "disk": {
+      "id": "ata-WDC_WD80EFAX-68LHPN0_WN1XXXXX",
+      "dev": "/dev/sda",
+      "transport": "sata",
+      "removable": false,
+      "rotational": true,
+      "size_b": 8000000000000,
+      "model": "WDC WD80EFAX-68LHPN0",
+      "serial": "WN1XXXXX",
+      "vendor": "ATA",
+      "fw": "01.01A01",
+      "temp_c": 38,
+      "smart": "PASSED",
+      "fs": "ext4",
+      "mounted_on": "/mnt/.ubunraid/array1/parity",
+      "used_b": 7550000000000,
+      "free_b": 400000000000,
+      "flags": [
+       "member_of:array1"
+      ],
+      "spin": "active"
+     }
+    },
+    {
+     "slot": "parity2",
+     "disk": null
+    }
+   ],
+   "disks": [
+    {
+     "slot": 1,
+     "disk": {
+      "id": "ata-SEAGATE_ST8000NM000A-2EJ100_ZC30AAAA",
+      "dev": "/dev/sdb",
+      "transport": "sata",
+      "removable": false,
+      "rotational": true,
+      "size_b": 8000000000000,
+      "model": "SEAGATE ST8000NM000A-2EJ100",
+      "serial": "ZC30AAAA",
+      "vendor": "SEAGATE",
+      "fw": "RE04",
+      "temp_c": 36,
+      "smart": "PASSED",
+      "fs": "ext4",
+      "mounted_on": "/mnt/.ubunraid/array1/disk1",
+      "used_b": 3400000000000,
+      "free_b": 4600000000000,
+      "flags": [
+       "member_of:array1"
+      ],
+      "spin": "active"
+     },
+     "emulated": false
+    },
+    {
+     "slot": 2,
+     "disk": null,
+     "emulated": true
+    }
+   ],
+   "cache": {
+    "mode": "devices",
+    "devices": [
+     {
+      "id": "nvme-SAMSUNG_MZVL21T0HDLU-00B07_S6D1NA0X123456",
+      "dev": "/dev/nvme1n1",
+      "transport": "nvme",
+      "removable": false,
+      "rotational": false,
+      "size_b": 1000000000000,
+      "model": "SAMSUNG MZVL21T0HDLU",
+      "serial": "S6D1NA0X123456",
+      "vendor": "ATA",
+      "fw": "01.01A01",
+      "temp_c": 41,
+      "smart": "PASSED",
+      "fs": "ext4",
+      "mounted_on": "/mnt/.ubunraid/array1/cache1",
+      "used_b": 120000000000,
+      "free_b": 880000000000,
+      "flags": [
+       "member_of:array1"
+      ],
+      "spin": "active"
+     }
+    ],
+    "bootfree": {
+     "enabled": false,
+     "offered": false,
+     "size_b": 0,
+     "used_b": 0
+    },
+    "used_b": 120000000000,
+    "free_b": 880000000000
+   },
+   "op": {
+    "action": "idle",
+    "pct": 0,
+    "mbps": 0,
+    "eta_s": 0,
+    "errors": 0,
+    "repaired": 0,
+    "dry": false,
+    "started": null,
+    "run_id": null
+   },
+   "last_op": {
+    "action": "sync",
+    "result": "ok",
+    "duration_s": 8120,
+    "at": "2026-12-06T18:41:07.000Z",
+    "errors": 0
+   },
+   "mover": {
+    "schedule": "daily",
+    "days": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "agedays": 7,
+    "last": {
+     "at": "2026-12-10T06:44:27.000Z",
+     "moved_files": 412,
+     "moved_b": 76500000000,
+     "result": "ok"
+    }
+   },
+   "history": [
+    {
+     "at": "2026-12-06T18:41:07.000Z",
+     "action": "sync",
+     "result": "ok",
+     "duration_s": 8120,
+     "errors": 0
+    },
+    {
+     "at": "2026-11-29T18:41:07.000Z",
+     "action": "check",
+     "result": "error",
+     "duration_s": 7310,
+     "errors": 3
+    },
+    {
+     "at": "2026-11-22T18:41:07.000Z",
+     "action": "scrub",
+     "result": "ok",
+     "duration_s": 9210,
+     "errors": 0
+    },
+    {
+     "at": "2026-11-08T18:41:07.000Z",
+     "action": "sync",
+     "result": "ok",
+     "duration_s": 7980,
+     "errors": 0
+    }
+   ]
+  }
+ ],
+ "shares": [
+  {
+   "name": "media",
+   "array": "array1",
+   "used_b": 1900000000000,
+   "comments": "Movies and TV — Plex library",
+   "export": "enabled",
+   "security": "public",
+   "cache": "prefer",
+   "alerting": false
+  },
+  {
+   "name": "photos",
+   "array": "array1",
+   "used_b": 900000000000,
+   "comments": "Immich originals",
+   "export": "enabled",
+   "security": "secure",
+   "cache": "only",
+   "alerting": false
+  },
+  {
+   "name": "backup",
+   "array": "array1",
+   "used_b": 600000000000,
+   "comments": "Restic repos — no network export",
+   "export": "disabled",
+   "security": "private",
+   "cache": "disable",
+   "alerting": false
+  }
+ ],
+ "devices": [
+  {
+   "id": "ata-WDC_WUH722018BLE604_V8J1ZZZZ",
+   "dev": "/dev/sdj",
+   "transport": "sata",
+   "removable": false,
+   "rotational": true,
+   "size_b": 18000000000000,
+   "model": "WDC WUH722018BLE604",
+   "serial": "V8J1ZZZZ",
+   "fs": null,
+   "flags": []
+  },
+  {
+   "id": "ata-WDC_WUH722018BLE604_V8J1WWWW",
+   "dev": "/dev/sdk",
+   "transport": "sata",
+   "removable": false,
+   "rotational": true,
+   "size_b": 18000000000000,
+   "model": "WDC WUH722018BLE604",
+   "serial": "V8J1WWWW",
+   "fs": null,
+   "flags": []
+  },
+  {
+   "id": "ata-SEAGATE_ST12000NM0008-2J4101_ZZZ4AAAA",
+   "dev": "/dev/sdl",
+   "transport": "sata",
+   "removable": false,
+   "rotational": true,
+   "size_b": 12000000000000,
+   "model": "SEAGATE ST12000NM0008-2J4101",
+   "serial": "ZZZ4AAAA",
+   "fs": "ntfs",
+   "flags": [
+    "foreign_fs"
+   ]
+  },
+  {
+   "id": "nvme-CT2000P3SSD8_2312E0A1B2C3",
+   "dev": "/dev/nvme2n1",
+   "transport": "nvme",
+   "removable": false,
+   "rotational": false,
+   "size_b": 2000000000000,
+   "model": "CT2000P3SSD8",
+   "serial": "2312E0A1B2C3",
+   "fs": null,
+   "flags": []
+  },
+  {
+   "id": "usb-JMICLK_Mass_Storage_1234567890ABCDEF",
+   "dev": "/dev/sdm",
+   "transport": "usb",
+   "removable": true,
+   "rotational": true,
+   "size_b": 4000000000000,
+   "model": "JMCLk Mass Storage",
+   "serial": "1234567890ABCDEF",
+   "fs": null,
+   "flags": []
+  },
+  {
+   "id": "ata-SAMSUNG_HD103SJ_S218J1GKZ03119",
+   "dev": "/dev/sdn",
+   "transport": "sata",
+   "removable": false,
+   "rotational": true,
+   "size_b": 1000000000000,
+   "model": "SAMSUNG HD103SJ",
+   "serial": "S218J1GKZ03119",
+   "fs": "ext4",
+   "flags": [
+    "spinstopped"
+   ]
+  }
+ ],
+ "notifications": [
+  {
+   "id": "n-201",
+   "at": "2026-12-10T18:30:27.000Z",
+   "level": "warn",
+   "category": "system",
+   "subject": "Booting from USB — wear protection active",
+   "description": "Journal in RAM, /var/log on tmpfs, zram swap, batched state writes. Boot-drive cache is not offered in USB mode.",
+   "ack": false
+  },
+  {
+   "id": "n-202",
+   "at": "2026-12-10T16:41:07.000Z",
+   "level": "info",
+   "category": "parity",
+   "subject": "array1 parity is valid",
+   "description": "Last check finished without errors.",
+   "ack": true
+  }
+ ],
+ "services": {
+  "smb": {
+   "installed": true,
+   "running": true
+  },
+  "nfs": {
+   "installed": false
+  },
+  "docker": {
+   "installed": false
+  },
+  "vm": {
+   "installed": false
+  },
+  "ftp": {
+   "installed": false
+  }
+ },
+ "settings_sections": [
+  "identification",
+  "display",
+  "access",
+  "web",
+  "smb",
+  "nfs",
+  "share",
+  "disk",
+  "syslog",
+  "smtp",
+  "scheduler",
+  "network",
+  "users",
+  "notifications",
+  "docker",
+  "vm",
+  "usb"
+ ]
+}

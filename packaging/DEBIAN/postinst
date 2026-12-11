@@ -1,0 +1,51 @@
+#!/bin/sh
+# postinst for the ubunraid package.
+#
+# Must work in three environments:
+#   1. a chroot with no running systemd (installer late-commands / dpkg -i)
+#   2. a live session inside a running systemd
+#   3. `dpkg-reconfigure` later
+set -eu
+
+UNITS="ubunraid.service ubunraid-firstboot.service"
+
+enable_units() {
+	# The package ships /etc/systemd/system/multi-user.target.wants/
+	# symlinks outright, so the units are enabled even when dpkg runs in a
+	# chroot without systemctl. deb-systemd-helper is still invoked so the
+	# units are unmasked/tracked the normal Debian way if it is present.
+	for u in $UNITS; do
+		if command -v deb-systemd-helper >/dev/null 2>&1; then
+			deb-systemd-helper unmask "$u" >/dev/null || true
+			deb-systemd-helper enable "$u" >/dev/null || true
+		fi
+		src=""
+		for d in /usr/lib/systemd/system /lib/systemd/system /etc/systemd/system; do
+			if [ -f "$d/$u" ]; then
+				src="$d/$u"
+				break
+			fi
+		done
+		[ -n "$src" ] || continue
+		mkdir -p /etc/systemd/system/multi-user.target.wants
+		ln -sf "$src" "/etc/systemd/system/multi-user.target.wants/$u"
+	done
+}
+
+invoke_units() {
+	# Only touch the running system when systemd is actually PID 1 here.
+	[ -d /run/systemd/system ] || return 0
+	systemctl --system daemon-reload >/dev/null 2>&1 || true
+	if command -v deb-systemd-invoke >/dev/null 2>&1; then
+		deb-systemd-invoke try-restart $UNITS >/dev/null 2>&1 || true
+	fi
+	systemctl restart ubunraid.service >/dev/null 2>&1 || true
+}
+
+case "$1" in
+	configure)
+		enable_units
+		invoke_units
+		;;
+	abort-upgrade | abort-remove | abort-configure) ;;
+esac

@@ -1,0 +1,6 @@
+{
+ "theme": "dark",
+ "date_format": "%b %e %Y %H:%M",
+ "temperature_unit": "c",
+ "default_page": "Main"
+}

@@ -1,0 +1,9 @@
+{
+ "enabled": true,
+ "workgroup": "WORKGROUP",
+ "min_protocol": "SMB2_10",
+ "max_protocol": "SMB3_11",
+ "guest_ok": true,
+ "enable_homes": false,
+ "extras": "# vfs objects = catia fruit streams_xattr\n# fruit:metadata = stream"
+}

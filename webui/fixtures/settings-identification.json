@@ -1,0 +1,11 @@
+{
+ "hostname": "ubunraid",
+ "comment": "Basement NAS — 2 arrays, do not unplug P2",
+ "dns": {
+  "mode": "auto",
+  "servers": []
+ },
+ "timezone": "Europe/Amsterdam",
+ "locale": "en_US.UTF-8",
+ "workgroup": "WORKGROUP"
+}

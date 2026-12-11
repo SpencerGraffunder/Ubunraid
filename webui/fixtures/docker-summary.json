@@ -1,0 +1,17 @@
+{
+ "installed": true,
+ "running": true,
+ "version": "27.3.1",
+ "containers": 3,
+ "running_containers": 2,
+ "paused": 0,
+ "unhealthy": 0,
+ "disk_image_path": "/var/lib/docker",
+ "disk_image_size_b": 14000000000,
+ "disk_free_b": 1500000000000,
+ "driver": "overlay2",
+ "compose_dirs": [
+  "/opt/stacks"
+ ],
+ "host_access": true
+}

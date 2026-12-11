@@ -151,12 +151,21 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /api/docker/containers/{id}/{action}", s.hDockerAction)
 	m.HandleFunc("GET /api/docker/containers/{id}/logs", s.hDockerLogs)
 	m.HandleFunc("POST /api/docker/install", s.hDockerInstall)
+	m.HandleFunc("GET /api/docker/apps", s.hDockerApps)
 
 	m.HandleFunc("GET /api/vm/summary", s.hVMSummary)
+	m.HandleFunc("GET /api/vm/domains", s.hVMDomains)
+	m.HandleFunc("POST /api/vm/domains/{name}/{action}", s.hVMAction)
+	m.HandleFunc("POST /api/vm/install", s.hVMInstall)
 
 	// static SPA
 	sub := webui.FS()
 	m.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
+		// Unknown /api/* must never fall back to HTML — clients parse JSON.
+		if r.URL.Path == "/api" || strings.HasPrefix(r.URL.Path, "/api/") {
+			writeErr(w, 404, "not_found", "no such endpoint")
+			return
+		}
 		p := strings.TrimPrefix(r.URL.Path, "/")
 		if p == "" || strings.Contains(p, "..") {
 			p = "index.html"

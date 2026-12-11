@@ -1,0 +1,21 @@
+[Unit]
+Description=Ubunraid NAS daemon (multi-array parity, shares, web UI)
+Documentation=https://github.com/SpencerGraffunder/Ubunraid
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+# The daemon runs as root: mounts, snapraid, mergerfs/FUSE, samba, smartctl.
+User=root
+ExecStart=/usr/bin/ubunraid serve
+EnvironmentFile=-/etc/default/ubunraid
+Restart=always
+RestartSec=2
+# Graceful shutdown tears down arrays (SIGINT to running snapraid children,
+# unmounts); give it room, then let systemd reap any strays.
+KillMode=mixed
+TimeoutStopSec=90
+
+[Install]
+WantedBy=multi-user.target

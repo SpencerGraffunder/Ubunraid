@@ -1,0 +1,5 @@
+{
+ "enabled": false,
+ "root": "/mnt",
+ "anonymous": false
+}

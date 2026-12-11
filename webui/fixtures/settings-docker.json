@@ -1,0 +1,8 @@
+{
+ "enabled": true,
+ "disk_image_path": "/var/lib/docker",
+ "host_access": true,
+ "compose_dirs": [
+  "/opt/stacks"
+ ]
+}

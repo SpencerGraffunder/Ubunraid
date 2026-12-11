@@ -1,0 +1,10 @@
+{
+ "lines": [
+  "2026-12-10T18:40:58Z INFO  sse parity array1 check pct=37.3 mbps=148.1",
+  "2026-12-10T18:40:12Z INFO  state dirty=parity arrays=2 shares=7 devices=6",
+  "2026-12-10T18:39:02Z WARN  disk /dev/sdh temp 44C above warn threshold 40C",
+  "2026-12-10T18:30:00Z INFO  poller smart=12 disks took=412ms",
+  "2026-12-10T17:59:59Z ERROR parity array1 check errors=2 at 37.4% (run sync to repair)",
+  "2026-12-10T12:41:07Z INFO  op array1 check started run_id=r-9f2c1"
+ ]
+}

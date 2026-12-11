@@ -1,0 +1,15 @@
+[Unit]
+Description=Ubunraid first-boot setup (install target, USB hardening, banner)
+Documentation=https://github.com/SpencerGraffunder/Ubunraid
+Before=ubunraid.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Detects the boot device (SSD vs USB -> /etc/ubunraid/install-target.json),
+# applies wear-protection when the OS boots from USB, and writes the /etc/issue
+# + motd banner pointing at the web UI. Idempotent; runs every boot.
+ExecStart=/usr/bin/ubunraid firstboot
+
+[Install]
+WantedBy=multi-user.target

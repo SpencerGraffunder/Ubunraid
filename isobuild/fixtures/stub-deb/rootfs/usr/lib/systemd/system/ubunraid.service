@@ -1,0 +1,16 @@
+[Unit]
+Description=Ubunraid (stub placeholder for the ubunraid daemon)
+Documentation=https://example.invalid/ubunraid
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/lib/ubunraid/stub-api.py
+Restart=always
+RestartSec=2
+# The real daemon runs as root (mounts, snapraid, samba) -- keep parity here.
+User=root
+
+[Install]
+WantedBy=multi-user.target

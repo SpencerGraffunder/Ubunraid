@@ -1,0 +1,118 @@
+[
+ {
+  "id": "a1b2c3d4e5f6",
+  "name": "immich",
+  "status": "running",
+  "state": "running",
+  "stats": {
+   "cpu": 4.2,
+   "mem_used_b": 810000000,
+   "mem_limit_b": 4000000000,
+   "net_rx_b": 4200000000,
+   "net_tx_b": 900000000,
+   "block_read_b": 12000000000,
+   "block_write_b": 30000000000
+  },
+  "repo": "ghcr.io/immich-app/immich-server:release",
+  "repo_tag": "release",
+  "registry": "ghcr.io",
+  "author": "immich-app",
+  "port_mappings": [
+   {
+    "container": "3001",
+    "host": "2283",
+    "protocol": "tcp"
+   }
+  ],
+  "volumes": [
+   {
+    "host": "/mnt/array2/immich",
+    "container": "/usr/src/app/upload",
+    "mode": "rw"
+   }
+  ],
+  "env": [
+   "DB_HOSTNAME=immich-db",
+   "TZ=Europe/Amsterdam"
+  ],
+  "webui": "http://192.168.4.50:2283",
+  "project": "immich",
+  "created": "2026-11-02T09:12:00Z",
+  "uptime_s": 3200122,
+  "restart_policy": "unless-stopped"
+ },
+ {
+  "id": "b2c3d4e5f6a7",
+  "name": "immich-db",
+  "status": "running",
+  "state": "running",
+  "stats": {
+   "cpu": 1.1,
+   "mem_used_b": 220000000,
+   "mem_limit_b": 1000000000,
+   "net_rx_b": 400000000,
+   "net_tx_b": 300000000,
+   "block_read_b": 2000000000,
+   "block_write_b": 6000000000
+  },
+  "repo": "tensorchord/pgvecto-rs:pg16-v0.2.0",
+  "repo_tag": "pg16-v0.2.0",
+  "registry": "docker.io",
+  "author": "tensorchord",
+  "port_mappings": [],
+  "volumes": [
+   {
+    "host": "/mnt/array2/immich/db",
+    "container": "/var/lib/postgresql/data",
+    "mode": "rw"
+   }
+  ],
+  "env": [
+   "POSTGRES_PASSWORD=***"
+  ],
+  "webui": "",
+  "project": "immich",
+  "created": "2026-11-02T09:11:40Z",
+  "uptime_s": 3200140,
+  "restart_policy": "unless-stopped"
+ },
+ {
+  "id": "c3d4e5f6a7b8",
+  "name": "filebrowser",
+  "status": "exited (137)",
+  "state": "exited",
+  "stats": {
+   "cpu": 0,
+   "mem_used_b": 0,
+   "mem_limit_b": 0,
+   "net_rx_b": 0,
+   "net_tx_b": 0,
+   "block_read_b": 0,
+   "block_write_b": 0
+  },
+  "repo": "releases/filebrowser:latest",
+  "repo_tag": "latest",
+  "registry": "local",
+  "author": "local",
+  "port_mappings": [
+   {
+    "container": "80",
+    "host": "8080",
+    "protocol": "tcp"
+   }
+  ],
+  "volumes": [
+   {
+    "host": "/mnt/array1/media",
+    "container": "/srv",
+    "mode": "ro"
+   }
+  ],
+  "env": [],
+  "webui": "http://192.168.4.50:8080",
+  "project": "",
+  "created": "2026-10-11T18:02:00Z",
+  "uptime_s": 0,
+  "restart_policy": "no"
+ }
+]

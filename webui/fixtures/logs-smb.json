@@ -1,0 +1,7 @@
+{
+ "lines": [
+  "18:40:12 smbd[990]: connect to [IPC$] from 192.168.4.12 (Samba 4.21.4-Ubuntu)",
+  "18:39:44 smbd[990]: Denied connect to [backup] from 192.168.4.77 (guest)",
+  "18:31:02 smbd[990]: Signed connection from 192.168.4.12"
+ ]
+}

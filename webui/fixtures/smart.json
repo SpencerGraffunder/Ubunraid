@@ -1,0 +1,31 @@
+{
+ "json_format_version": [
+  {
+   "version": 4.3
+  }
+ ],
+ "smart_status": {
+  "passed": true
+ },
+ "model_name": "WDC WUH722016BLE604",
+ "serial_number": "V7J0ABCD",
+ "temperature": {
+  "current": 42
+ },
+ "power_on_time": {
+  "hours": {
+   "value": 18222
+  }
+ },
+ "power_cycle_count": 41,
+ "logical_block_size": 512,
+ "user_capacity": {
+  "blocks": 31254515680,
+  "bytes": 16002048865280
+ },
+ "smart_health_poll_selftest_log": {
+  "status": {
+   "value": "PASSED"
+  }
+ }
+}

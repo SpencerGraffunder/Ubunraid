@@ -1,0 +1,12 @@
+{
+ "lines": [
+  "Dec 10 18:40:59 ubunraid kernel: sd 8:0:0:0: [sdj] 35127217152 512-byte logical blocks: (18.0 TB/16.4 TiB)",
+  "Dec 10 18:40:59 ubunraid kernel: sdj: detected capacity change from 0 to 35127217152",
+  "Dec 10 18:40:58 ubunraid ubunraid[812]: sse: parity array1 check pct=37.3 mbps=148.1",
+  "Dec 10 18:40:52 ubunraid smartd[1102]: Device: /dev/sdh [SAT], SMART Usage Attribute: 194 Temperature_Celsius changed from 43 to 44",
+  "Dec 10 18:40:31 ubunraid snapraid[4211]: Phase 1 of parity check - 37.3% complete",
+  "Dec 10 18:39:58 ubunraid kernel: mergerfs[2010]: pool array2 read from cache1",
+  "Dec 10 18:39:12 ubunraid systemd[1]: ubunraid-mover@array1.service: Deactivated successfully.",
+  "Dec 10 18:38:44 ubunraid kernel: print_req_ready: 7 callbacks suppressed"
+ ]
+}

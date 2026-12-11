@@ -1052,4 +1052,95 @@ func (s *Server) hVMSummary(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, out)
 }
 
+// hDockerApps implements GET /api/docker/apps (saved app configs, API.md).
+// Configs live in <varlib>/apps.json; written by the Apps page create flow
+// once container provisioning lands (POST stays 501 until then).
+func (s *Server) hDockerApps(w http.ResponseWriter, r *http.Request) {
+	if _, err := s.App.DockerGet("/version", 3*time.Second); err != nil {
+		writeErr(w, 503, "not_installed", "docker is not available")
+		return
+	}
+	apps := []map[string]any{}
+	if b, err := os.ReadFile(paths.VarLib() + "/apps.json"); err == nil {
+		_ = json.Unmarshal(b, &apps)
+	}
+	writeJSON(w, 200, apps)
+}
+
+var vmNameRe = regexp.MustCompile(`^[A-Za-z0-9_.\-]{1,64}$`)
+
+// hVMDomains implements GET /api/vm/domains (API.md) via virsh.
+func (s *Server) hVMDomains(w http.ResponseWriter, r *http.Request) {
+	if !engine.HasBinary("virsh") {
+		writeErr(w, 503, "not_installed", "libvirt is not installed")
+		return
+	}
+	res, err := s.App.Exec.Run(r.Context(), "virsh", "-q", "list", "--all")
+	if err != nil {
+		writeErr(w, 503, "not_installed", "virsh failed: "+err.Error())
+		return
+	}
+	domains := []map[string]any{}
+	for _, line := range strings.Split(strings.TrimSpace(res), "\n") {
+		f := strings.Fields(line)
+		if len(f) < 3 {
+			continue
+		}
+		domains = append(domains, map[string]any{
+			"name":    f[1],
+			"state":   strings.Join(f[2:], " "),
+			"running": f[0] != "-",
+		})
+	}
+	writeJSON(w, 200, domains)
+}
+
+// hVMAction implements POST /api/vm/domains/{name}/{start|stop|shutdown}.
+func (s *Server) hVMAction(w http.ResponseWriter, r *http.Request) {
+	name, action := r.PathValue("name"), r.PathValue("action")
+	if !vmNameRe.MatchString(name) {
+		writeErr(w, 400, "bad_name", "invalid domain name")
+		return
+	}
+	switch action {
+	case "start", "stop", "shutdown", "reboot":
+	default:
+		writeErr(w, 400, "bad_action", "start|stop|shutdown|reboot")
+		return
+	}
+	if !engine.HasBinary("virsh") {
+		writeErr(w, 503, "not_installed", "libvirt is not installed")
+		return
+	}
+	if _, err := s.App.Exec.Run(r.Context(), "virsh", action, name); err != nil {
+		writeErr(w, 502, "virsh_failed", err.Error())
+		return
+	}
+	s.App.Hub.Publish("state", map[string]any{"reason": "vm:" + action})
+	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+// hVMInstall implements POST /api/vm/install (API.md): background apt job,
+// same shape as hDockerInstall.
+func (s *Server) hVMInstall(w http.ResponseWriter, r *http.Request) {
+	if paths.IsSandbox() {
+		writeErr(w, 400, "sandbox", "package install disabled in sandbox")
+		return
+	}
+	go func() {
+		s.App.Hub.Publish("job", map[string]any{"id": "vm-install", "label": "Installing libvirt", "pct": -1})
+		script := "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libvirt-daemon-system qemu-utils && systemctl enable --now libvirtd"
+		err := s.App.Exec.SystemEffect(context.Background(), "systemd-run", "--unit=ubunraid-vm-install", "/bin/sh", "-c", script)
+		kind := "finished"
+		if err != nil {
+			kind = "error"
+			s.App.AddNotification("error", "system", "libvirt install failed", err.Error())
+		} else {
+			s.App.AddNotification("info", "system", "libvirt install started (background job ubunraid-vm-install)", "")
+		}
+		s.App.Hub.Publish("job", map[string]any{"id": "vm-install", "kind": kind})
+	}()
+	writeJSON(w, 202, map[string]any{"ok": true})
+}
+
 var _ = path.Clean

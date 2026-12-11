@@ -1,0 +1,6 @@
+{
+ "retention_days": 14,
+ "rotate_size_mb": 64,
+ "remote_syslog": "",
+ "syslog_tcp": false
+}
