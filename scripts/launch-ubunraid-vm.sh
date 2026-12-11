@@ -28,6 +28,12 @@ esac; done
 [ -f "$DISK_IN" ] || { echo "no installed disk at $DISK_IN (run isobuild/verify-iso.sh first)" >&2; exit 1; }
 OVMF_CODE=/usr/share/OVMF/OVMF_CODE_4M.fd
 OVMF_VARS_SRC=/usr/share/OVMF/OVMF_VARS_4M.fd
+# An installed disk brings its own firmware vars next to it (verify-iso
+# leaves OVMF_VARS.fd beside disk.qcow2) holding the EFI boot entry for
+# that disk; booting such a disk with pristine vars makes OVMF fall back
+# to a cold ESP probe, which crawls for minutes on this host.
+DISK_DIR="$(cd "$(dirname "$DISK_IN")" && pwd)"
+if [ -f "$DISK_DIR/OVMF_VARS.fd" ]; then OVMF_VARS_SRC="$DISK_DIR/OVMF_VARS.fd"; fi
 [ -r "$OVMF_CODE" ] || { echo "missing $OVMF_CODE (apt install ovmf)" >&2; exit 1; }
 
 mkdir -p "$RUNDIR"
