@@ -12,11 +12,14 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-LAB="${UBUNRAID_LAB:-$HERE/../../..}"
-DISK_IN="${1:-$LAB/iso-work/verify/disk.qcow2}"
+LAB="${UBUNRAID_LAB:-$HERE/../..}"
+# $1 is the disk only when it is not a flag — `launch.sh --ram 2048` (no disk
+# arg) must not swallow "--ram" as the image path.
+DISK_IN=""
+if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then DISK_IN="$1"; shift; fi
+[ -n "$DISK_IN" ] || DISK_IN="$LAB/iso-work/verify/disk.qcow2"
 RUNDIR="${UBUNRAID_VM_RUN:-$LAB/iso-work/live-vm}"
 RAM=3072 CPUS=2
-shift || true
 while [ $# -gt 0 ]; do case "$1" in
   --ram) RAM="$2"; shift 2 ;; --cpus) CPUS="$2"; shift 2 ;;
   *) echo "unknown arg: $1" >&2; exit 2 ;;
@@ -38,7 +41,7 @@ exec qemu-system-x86_64 \
   -m "$RAM" -smp "$CPUS" \
   -drive file="$RUNDIR/disk.qcow2",if=virtio,format=qcow2 \
   -drive file="$RUNDIR/vars.fd",if=pflash,format=raw \
-  -pflash "$OVMF_CODE" \
+  -drive file="$OVMF_CODE",if=pflash,format=raw,readonly=on \
   -netdev "user,id=n0,hostfwd=tcp:127.0.0.1:3180-:80,hostfwd=tcp:127.0.0.1:3124-:22" \
   -device virtio-net-pci,netdev=n0 \
   -serial "file:$RUNDIR/serial.log" \
