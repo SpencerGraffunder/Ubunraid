@@ -190,7 +190,8 @@ export function mount(ctx, root) {
 /** Change-password dialog, used by the power menu. */
 export function setPasswordDialog() {
   const fields = [
-    { k: 'pw', l: 'New password', t: 'password', hint: 'At least 6 characters. Stored argon2id-hashed.' },
+    { k: 'cur', l: 'Current password', t: 'password' },
+    { k: 'pw', l: 'New password', t: 'password', hint: 'At least 6 characters. Stored argon2id-hashed. Logging out everywhere.' },
     { k: 'pw2', l: 'Repeat', t: 'password' },
   ];
   dialog({
@@ -210,7 +211,12 @@ export function setPasswordDialog() {
         errBox.innerHTML = '<div class="err-box">The two passwords do not match.</div>';
         return false;
       }
-      await api.setPassword(v.pw);
+      try {
+        await api.setPassword(v.pw, v.cur);
+      } catch (e) {
+        errBox.innerHTML = `<div class="err-box">${esc(String(e.message || e))}</div>`;
+        return false;
+      }
       sessionStorage.removeItem('ub:bypass');
       store.setStatus({ ...store.S.status, need_password: false, insecure: false });
       document.getElementById('insecure-chip')?.remove();

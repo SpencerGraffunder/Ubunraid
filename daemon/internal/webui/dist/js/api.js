@@ -96,7 +96,8 @@ export const getStatus = () => http('GET', '/api/status');
 export const getMe = () => http('GET', '/api/me');
 export const login = (password, user = 'root') => http('POST', '/api/login', { body: { user, password } });
 export const logout = () => http('POST', '/api/logout', { body: {} });
-export const setPassword = (password) => http('POST', '/api/password', { body: { password } });
+export const setPassword = (password, current) =>
+  http('POST', '/api/password', { body: current ? { password, current_password: current } : { password } });
 
 /* -------------------------------------------------------------------- state */
 export const getState = () => http('GET', '/api/state');
@@ -107,14 +108,16 @@ export const createArray = (payload) => http('POST', '/api/arrays', { body: payl
 export const patchArray = (name, patch) => http('PATCH', `/api/arrays/${enc(name)}`, { body: patch });
 export const deleteArray = (name, { wipe = 'none' } = {}) =>
   http('DELETE', `/api/arrays/${enc(name)}${q({ wipe })}`);
-export const startArray = (name, { format_missing = false } = {}) =>
-  http('POST', `/api/arrays/${enc(name)}/start`, { body: { format_missing } });
+export const startArray = (name, { format_missing = false, allow_missing = false } = {}) =>
+  http('POST', `/api/arrays/${enc(name)}/start`, { body: { format_missing, allow_missing } });
 export const stopArray = (name) => http('POST', `/api/arrays/${enc(name)}/stop`, { body: {} });
 export const parityOp = (name, { action, dry = false, disk = null }) =>
   http('POST', `/api/arrays/${enc(name)}/parity`, { body: { action, dry, disk } });
 export const cancelParity = (name) => http('POST', `/api/arrays/${enc(name)}/parity/cancel`, { body: {} });
 export const rebuildDisk = (name, { slot, target_device_id }) =>
   http('POST', `/api/arrays/${enc(name)}/rebuild`, { body: { slot, target_device_id } });
+export const replaceCache = (name, device_id) =>
+  http('POST', `/api/arrays/${enc(name)}/cache/replace`, { body: { device_id } });
 export const runMover = (name) => http('POST', `/api/arrays/${enc(name)}/mover/run`, { body: {} });
 
 /* ------------------------------------------------------------------- shares */
