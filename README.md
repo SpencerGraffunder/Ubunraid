@@ -65,23 +65,30 @@ touches `array1`'s parity domain.
 | `daemon/`    | Go single binary: engine, API, SSE, embedded SPA |
 | `webui/`     | SPA source (vanilla HTML/CSS/JS, built into the daemon via `go:embed`) |
 | `isobuild/`  | Scripts that turn a stock Ubuntu Server ISO into a Ubunraid installer ISO |
-| `firstboot/` | First-boot network-ready + USB-hardening units |
-| `packaging/` | `.deb` build for the `ubunraid` package (daemon + units + webui) |
-| `scripts/`   | Dev lab: launch Unraid reference VM / launch Ubunraid VM |
+| `packaging/` | `.deb` build for the `ubunraid` package: daemon binary, first-boot + parity units, USB-hardening config, sshd drop-in |
+| `scripts/`   | `e2e-loopback.sh` — full multi-array E2E on loop devices |
 | `docs/`      | Architecture, API contract, UI parity map, ISO pipeline |
 
 ## Quick start
 
 ```bash
-# Build the daemon + embedded UI (needs Go ≥ 1.23)
-cd daemon && make            # → dist/ubunraid
+# Build the SPA-embedded daemon binary (Go ≥ 1.23) → daemon/dist/ubunraid
+make daemon VERSION=0.1.0
 
-# Build the installer ISO from a stock Ubuntu Server ISO
-./isobuild/build-iso.sh ~/isos/ubuntu-26.04.1-live-server-amd64.iso
+# Build the installable package → dist/ubunraid_0.1.0_amd64.deb
+make deb VERSION=0.1.0
 
-# Lab VM (qemu): boots the Ubunraid ISO; Unraid 7.4.1 reference VM
-# can run alongside it (scripts/launch-unraid-vm.sh, local study only)
-./scripts/launch-ubunraid-vm.sh dist/ubunraid.iso
+# Offline pool + installer ISO from the stock Ubuntu Server ISO
+# (BASE-ISO pins the verified base image; build refuses a mismatch)
+isobuild/pool/build-pool.sh -o ../iso-work/pool --stub-deb dist/ubunraid_0.1.0_amd64.deb
+isobuild/build-iso.sh ~/Ubunraid-lab/ubuntu-26.04.1-live-server-amd64.iso \
+    --unattended -V 0.1.0 --pool ../iso-work/pool -o out/ubunraid.iso
+
+# End-to-end proof: headless qemu install + first-boot API assertion
+isobuild/verify-iso.sh out/ubunraid.iso
+
+# Multi-array E2E on loop devices (parity sync/check/rebuild/mover, md5-verified)
+sudo bash scripts/e2e-loopback.sh
 ```
 
 ## Status
