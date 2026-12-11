@@ -1,6 +1,6 @@
 # Ubunraid ISO build report
 
-generated: 2026-12-11T02:06:31Z
+generated: 2026-12-11T15:59:13Z
 host:      Linux 7.0.0-44-generic x86_64 (Ubuntu 26.04.1 LTS)
 xorriso:   xorriso 1.5.6
 
@@ -11,7 +11,7 @@ base sha256:     cc8a95cde20f6ced61a322420de00f10cc3c90ced545daa46cb9c1a117f1d92
 verified:        yes, against /home/graffunder/Ubunraid-lab/Ubunraid/isobuild/BASE-ISO
 version:         0.1.0
 volume id:       UBUNRAID-0.1.0
-output ISO:      /home/graffunder/Ubunraid-lab/iso-work/out/ubunraid-0.1.0-real-amd64.iso (2978705408 bytes)
+output ISO:      out/ubunraid.iso (2975799296 bytes)
 
 ## bootloader layout discovered in THIS base ISO
 
@@ -71,7 +71,7 @@ used verbatim except for -V, then -r and -V UBUNRAID-0.1.0 appended:
     -no-emul-boot \
     -boot-load-size \
     10296 \
-    -r -V 'UBUNRAID-0.1.0' -o ubunraid-0.1.0-real-amd64.iso /home/graffunder/Ubunraid-lab/iso-work/build/tree
+    -r -V 'UBUNRAID-0.1.0' -o ubunraid.iso /home/graffunder/Ubunraid-lab/iso-work/build/tree
 
 (El Torito + system area of the output match the base ISO; see the
 diff below -- only LBA positions and the volume id change.)
@@ -102,7 +102,7 @@ identity:        user ubunraid, password = random sha512-crypt discarded at
 
 ## pool
 
-source:          /home/graffunder/Ubunraid-lab/iso-work/pool-real
+source:          /home/graffunder/Ubunraid-lab/iso-work/pool
 in ISO:          /pool/ubunraid (126 debs, Packages.gz + Release, flat repo)
 apt line:        deb [trusted=yes] file:/pool/ubunraid ./
 note:            Ubuntu occupies /pool/{main,restricted} with its own
@@ -120,7 +120,7 @@ note:            Ubuntu occupies /pool/{main,restricted} with its own
 < El Torito boot img :   2  UEFI  y   none  0x0000  0x00  10296     1426880
 ---
 > El Torito boot img :   1  BIOS  y   none  0x0000  0x00      4         470
-> El Torito boot img :   2  UEFI  y   none  0x0000  0x00  10296     1451706
+> El Torito boot img :   2  UEFI  y   none  0x0000  0x00  10296     1450287
 ```
 
 ## full base boot report
