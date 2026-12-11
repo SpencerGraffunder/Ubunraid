@@ -843,10 +843,69 @@ func (m *Manager) ReplaceCache(name string) error {
 	if replaced == 0 {
 		return fmt.Errorf("no cache slot needs replacing")
 	}
+	// mergerfs identifies branches by inode/dev: a fresh filesystem behind
+	// the SAME mountpoint (and a cache that was absent when the pool was
+	// first mounted) is never adopted by the live pool. The pool must be
+	// remounted with the rebuilt branch list, or epff keeps routing around
+	// the new cache (proven by the hot-swap E2E: post-replace writes still
+	// landed on the data disks).
+	if err := m.rebuildPool(ctx, name); err != nil {
+		m.Events("notify", NotifyMsg(name, "error", "array",
+			"Cache replaced but pool remount failed",
+			err.Error()+" — restart the array to rebuild the pool"))
+		return err
+	}
 	m.Events("notify", NotifyMsg(name, "info", "array",
 		fmt.Sprintf("Cache replaced (%d slot)", replaced),
 		"New cache formatted, mounted, and rejoined the pool."))
 	m.Events("state", map[string]any{"dirty": []string{"arrays"}})
+	return nil
+}
+
+// rebuildPool re-mounts the mergerfs pool from the array's current live
+// members (cache branches first so epff keeps the cache-write preference;
+// missing/emulated slots stay out of the branch list).
+func (m *Manager) rebuildPool(ctx context.Context, name string) error {
+	cfg := m.ArrayCfg(name)
+	if cfg == nil {
+		return errNoArray
+	}
+	rt := m.RT(name)
+	rt.mu.Lock()
+	members := map[string]string{}
+	for k, v := range rt.Members {
+		members[k] = v
+	}
+	rt.mu.Unlock()
+	var cacheSrcs, diskSrcs []string
+	for i := range cfg.Cache.Devices {
+		mp := paths.MemberMount(name, fmt.Sprintf("cache%d", i+1))
+		if _, ok := members[fmt.Sprintf("cache%d", i+1)]; ok && isMounted(mp) {
+			cacheSrcs = append(cacheSrcs, mp)
+		}
+	}
+	for i := range cfg.Disks {
+		slot := fmt.Sprintf("disk%d", i+1)
+		mp := paths.MemberMount(name, slot)
+		if _, ok := members[slot]; ok && isMounted(mp) {
+			diskSrcs = append(diskSrcs, mp)
+		}
+	}
+	srcs := append(append([]string{}, cacheSrcs...), diskSrcs...)
+	if len(diskSrcs) == 0 {
+		return fmt.Errorf("no live data branches to pool")
+	}
+	pool := paths.ArrayPool(name)
+	for try := 0; try < 3 && isMounted(pool); try++ {
+		if _, err := m.Exec.Run(ctx, "umount", pool); err != nil {
+			_, _ = m.Exec.Run(ctx, "umount", "-l", pool)
+			time.Sleep(time.Second)
+		}
+	}
+	out, err := m.Exec.Run(ctx, "mergerfs", "-o", mergerfsOpts(), strings.Join(srcs, ":"), pool)
+	if err != nil {
+		return fmt.Errorf("mergerfs remount: %s", strings.TrimSpace(string(out)))
+	}
 	return nil
 }
 

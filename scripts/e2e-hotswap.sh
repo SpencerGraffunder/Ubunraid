@@ -98,7 +98,6 @@ check "daemon scan sees all 4 sandbox disks" "$READY"
 R=$(api POST /api/arrays "{\"name\":\"array1\",\"fs\":\"ext4\",\"parity\":[\"$(id_of $A1P)\"],\"disks\":[\"$(id_of $A1D1)\",\"$(id_of $A1D2)\"],\"cache\":{\"devices\":[\"$(id_of $A1C)\"],\"bootfree\":false,\"agedays\":0}}")
 check "array1 created (2D + cache)" "$(echo "$R" | jqv '.name=="array1"')" "$R"
 if ! echo "$R" | jq -e '.name=="array1"' >/dev/null 2>&1; then echo "FATAL: array create failed — aborting"; exit 1; fi
-api POST /api/shares '{"name":"hot","array":"array1"}' >/dev/null
 
 api POST /api/arrays/array1/start '{"format_missing":true}' >/dev/null
 ST=""
@@ -107,6 +106,12 @@ for i in $(seq 1 60); do
   [ "$ST" = "started" ] && break; sleep 1
 done
 check "array1 started" "$([ "$ST" = "started" ] && echo 1)" "state=$ST"
+# share "hot" must be a REAL config share (create only works once the array
+# is started — the product refuses earlier, and cache affinity is defined
+# for config shares: ReplaceCache materializes share dirs on the new branch)
+SHR=$(api POST /api/shares '{"name":"hot","array":"array1"}')
+check "share hot created" "$(echo "$SHR" | jqv '.name=="hot"')" "$SHR"
+[ -d "$POOL/hot" ] || mkdir "$POOL/hot"
 [ "$ST" = "started" ] || { echo "FATAL: array never started — aborting; daemon log tail:"; tail -8 $LOG; exit 1; }
 
 # batch1: 6 files, hashed; mover first so they sit on the ARRAY (cache-only

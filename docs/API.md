@@ -249,3 +249,8 @@ Client keeps last snapshot; on gap/`retry` does `GET /api/state`.
   names are validated.
 - `GET /api/diagnostics` bundles the config redacted exactly like the
   backup export.
+- `POST /api/arrays/{name}/cache/replace` now also rebuilds the mergerfs
+  pool mount after formatting the spare: the fresh branch (same mountpoint,
+  new filesystem) is adopted by the running pool, so cache-first writes
+  resume without an array restart. The operation includes a brief pool
+  remount window.
