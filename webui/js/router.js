@@ -32,6 +32,7 @@ export const SETTINGS_MENU = [
   {
     group: 'System',
     items: [
+      { key: 'management', label: 'Management' },
       { key: 'identification', label: 'Identification', api: 'identification' },
       { key: 'display', label: 'Display Settings', api: 'display' },
       { key: 'datetime', label: 'Date & Time', api: 'identification', note: 'folded into Identification' },
