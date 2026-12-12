@@ -22,6 +22,22 @@ SSE push so pages load instantly even over a slow link.
 └────────────────────────────────────────────────────────────┘
 ```
 
+## The look
+
+Unraid-style layout, dark or light theme, eight tabs and a login gate — captured from the shipped SPA:
+
+![Dashboard/main](docs/screenshots/main.png)
+
+| Shares | Apps | Docker | VMs |
+|---|---|---|---|
+| ![shares](docs/screenshots/shares.png) | ![apps](docs/screenshots/apps.png) | ![docker](docs/screenshots/docker.png) | ![vms](docs/screenshots/vms.png) |
+
+| Activity | Settings | Tools | Login |
+|---|---|---|---|
+| ![activity](docs/screenshots/activity.png) | ![settings](docs/screenshots/settings.png) | ![tools](docs/screenshots/tools.png) | ![login](docs/screenshots/login.png) |
+
+> Screenshots re-cut after each UI layout batch lands (see issues #5–#8); dark variants live in `docs/screenshots/`.
+
 ## The headline feature Unraid doesn't have: multiple arrays
 
 Unraid binds you to exactly one array (one or two parity drives guarding all
