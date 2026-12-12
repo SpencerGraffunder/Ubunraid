@@ -1,4 +1,4 @@
-// pages/main.js — #/Main dashboard: Management Access strip, one card per array
+// pages/main.js — #/Main (ARRAYS tab) dashboard: Management Access strip, one card per array
 // (parity management, disk table, cache + bootfree, mover, parity history),
 // the multi-array "Add Array" wizard, and the empty state.
 import * as api from '../api.js';
@@ -10,7 +10,7 @@ import {
 } from '../ui.js';
 import { navigate } from '../router.js';
 
-export const title = () => 'Main';
+export const title = () => 'Arrays';
 
 export function subnav() {
   const arrays = store.arrays();

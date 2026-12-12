@@ -4,7 +4,7 @@ import { qs, esc } from './util.js';
 
 /** Top-level nav: identical order & casing to Unraid 7. */
 export const NAV = [
-  { id: 'Main', label: 'Main' },
+  { id: 'Main', label: 'Arrays' },
   { id: 'Shares', label: 'Shares' },
   { id: 'Apps', label: 'Apps' },
   { id: 'Docker', label: 'Docker' },
