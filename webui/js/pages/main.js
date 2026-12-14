@@ -18,8 +18,6 @@ export function subnav() {
   return `${arrays
     .map((a) => `<a class="chip" href="#/Main#${esc(a.name)}">${esc(a.name)} · ${esc(a.state)}</a>`)
     .join('')}
-    <a class="chip" href="#/Shares">${store.shares().length} shares</a>
-    <a class="chip" href="#/Main">unassigned ${store.freeDevices().length}</a>
     <span class="sep"></span>
     ${up?.available ? `<a class="chip-warn" href="#/Tools/updates">update ${esc(up.latest)} available</a>` : ''}
     <button class="btn sm" data-act="add-array">${icon('plus')} Add Array</button>`;
