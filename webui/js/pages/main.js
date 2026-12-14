@@ -1,4 +1,4 @@
-// pages/main.js — #/Main dashboard: Management Access strip, one card per array
+// pages/main.js — #/Main dashboard: one card per array
 // (parity management, disk table, cache + bootfree, mover, parity history),
 // the multi-array "Add Array" wizard, and the empty state.
 import * as api from '../api.js';
@@ -31,7 +31,6 @@ export function render() {
   if (!sy) return `<div class="card"><div class="card-body">${Array.from({ length: 6 }, () => '<div class="sk" style="margin:1rem 0"></div>').join('')}</div></div>`;
   const arrays = store.arrays();
   return `<div class="grid" style="gap:1.4rem">
-    ${mgmtAccessHtml()}
     ${
       arrays.length
         ? arrays.map(arrayCardHtml).join('')
@@ -61,38 +60,6 @@ function emptyStateMain() {
       <a class="btn sec" href="#/Tools/info">${icon('info')} Inspect hardware</a>
     </div>
   </div>`;
-}
-
-/* ------------------------------------------------------- management access */
-const mgmtCache = { access: null, smb: null, ident: null };
-function mgmtAccessHtml() {
-  const sy = store.system();
-  const svc = store.services();
-  const acc = mgmtCache.access;
-  const smb = mgmtCache.smb;
-  const ident = mgmtCache.ident;
-  const port = acc?.web?.port_http ?? 80;
-  const https = acc?.web?.https_enabled ? acc?.web?.port_https || 443 : null;
-  const insecure = store.S.status?.insecure || store.S.status?.need_password;
-  return `<div class="card" id="mgmt-access"><div class="card-head">
-      <h2>${icon('shield')} Management Access</h2><span class="sep"></span>
-      ${insecure ? `<a class="chip-warn" href="#/login?mode=setpw">${icon('lock')} unprotected</a>` : pill('password protected', 'ok')}
-      <span class="sub">this system</span></div>
-    <div class="card-body">
-      <dl class="kv cols">
-        <dt>Management</dt><dd>Web UI (Ubunraid ${esc(sy.version)})</dd>
-        <dt>Protocol</dt><dd>${https ? 'http → https' : 'http'}${https ? ' <span class="tag">TLS</span>' : ''}</dd>
-        <dt>Port</dt><dd class="mono">${port}${https ? ` / ${https}` : ''}</dd>
-        <dt>Addresses</dt><dd class="mono">${(sy.ip || []).map((i) => esc(i)).join(', ') || '—'}</dd>
-        <dt>Domain</dt><dd>${esc(ident?.workgroup || smb?.workgroup || 'WORKGROUP')}</dd>
-        <dt>SMB</dt><dd>${svc.smb?.installed ? (svc.smb?.running ? pill('running', 'ok') : pill('stopped', 'mute')) : pill('not installed', 'mute')}
-          ${smb?.guest_ok ? '<span class="tiny muted"> guest access allowed</span>' : ''}</dd>
-        <dt>NFS</dt><dd>${svc.nfs?.installed ? pill(svc.nfs?.running ? 'running' : 'stopped', svc.nfs?.running ? 'ok' : 'mute') : pill('not installed', 'mute')}</dd>
-        <dt>SSH</dt><dd>${acc?.ssh?.enabled ? pill('enabled', 'ok') : pill('disabled', 'mute')}
-          ${acc?.ssh?.root && acc.ssh.root !== 'yes' ? `<span class="tiny muted"> root: ${esc(acc.ssh.root)}</span>` : ''}</dd>
-        <dt>Uptime</dt><dd>${esc(fmtDur(sy.uptime_s))} · kernel ${esc(sy.kernel || '—')}</dd>
-      </dl>
-    </div></div>`;
 }
 
 /* ------------------------------------------------------------- array cards */
@@ -369,22 +336,6 @@ export function mount(ctx, root) {
     }
   };
   renderTables();
-
-  /* management access needs three small settings reads */
-  let cancelled = false;
-  (async () => {
-    const [acc, smb, ident] = await Promise.all([
-      api.getSettings('access').catch(() => null),
-      api.getSettings('smb').then((s) => ({ ...s })).catch(() => null),
-      api.getSettings('identification').catch(() => null),
-    ]);
-    if (cancelled) return;
-    mgmtCache.access = acc;
-    mgmtCache.smb = smb;
-    mgmtCache.ident = ident;
-    const card = root.querySelector('#mgmt-access');
-    if (card) card.outerHTML = mgmtAccessHtml();
-  })();
 
   const unsub = store.on('state', paint);
   const onSubnav = (e) => {
