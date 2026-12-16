@@ -29,10 +29,28 @@ export function render(ctx) {
   const item = findItem(key);
   if (item?.stub) return stubHtml(item);
   if (item?.href) return `<div class="card"><div class="card-body"><p>See <a href="${item.href}">${esc(item.label)}</a>.</p></div></div>`;
+  if (key === 'management') return managementHtml();
   if (!item) return unknownHtml(key);
   return `<div class="grid settings">
     <aside>${menuHtml(true)}</aside>
     <div id="section-host">${skelSection(item)}</div></div>`;
+}
+
+/* Management: relocated facts from the retired Management Access bar (#6) */
+function managementHtml() {
+  const sy = store.system();
+  if (!sy) return `<div class="card"><div class="card-body"><div class="sk" style="margin:1rem"></div></div></div>`;
+  const insecure = store.S.status?.insecure || store.S.status?.need_password;
+  return `<div class="grid settings">
+    <aside>${menuHtml(true)}</aside>
+    <div id="section-host"><div class="card" id="mgmt-summary"><div class="card-head"><h2>${icon('cog')} Management</h2>
+      <span class="sep"></span><span class="sub">this system</span></div>
+    <div class="card-body"><dl class="kv cols">
+      <dt>Hostname</dt><dd>${esc(sy.hostname || '—')}</dd>
+      <dt>Web UI</dt><dd>Ubunraid ${esc(sy.version || '—')}</dd>
+      <dt>Addresses</dt><dd class="mono">${(sy.ip || []).map((i) => esc(i)).join(', ') || '—'}</dd>
+      <dt>Security</dt><dd>${insecure ? `<a class="chip-warn" href="#/login?mode=setpw">${icon('lock')} unprotected — set password</a>` : pill('password protected', 'ok')} <a class="tiny" href="#/Settings/access">manage access →</a></dd>
+    </dl></div></div></div></div>`;
 }
 
 function findItem(key) {
