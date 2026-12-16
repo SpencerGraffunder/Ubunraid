@@ -616,11 +616,11 @@ function localSearchIndex() {
   for (const g of TOOLS_MENU) for (const it of g.items) hits.push({ page: 'Tools', label: it.label, href: `#/Tools/${it.key}`, grp: `Tools · ${g.group}` });
   hits.push({ page: 'Boot', label: 'Boot device', href: '#/Boot', grp: 'Pages' });
   for (const a of store.arrays()) {
-    hits.push({ page: 'Main', label: `${a.name} (array)`, href: `#/Main#${a.name}`, grp: 'Arrays' });
+    hits.push({ page: 'Arrays', label: `${a.name} (array)`, href: `#/Main#${a.name}`, grp: 'Arrays' });
     for (const d of a.disks || [])
-      if (d.disk) hits.push({ page: 'Main', label: `${a.name} disk ${d.slot}: ${d.disk.model || d.disk.dev}`, href: `#/Main#${a.name}`, grp: 'Arrays' });
+      if (d.disk) hits.push({ page: 'Arrays', label: `${a.name} disk ${d.slot}: ${d.disk.model || d.disk.dev}`, href: `#/Main#${a.name}`, grp: 'Arrays' });
     for (const p of a.parity || [])
-      if (p.disk) hits.push({ page: 'Main', label: `${a.name} ${p.slot}: ${p.disk.model || p.disk.dev}`, href: `#/Main#${a.name}`, grp: 'Arrays' });
+      if (p.disk) hits.push({ page: 'Arrays', label: `${a.name} ${p.slot}: ${p.disk.model || p.disk.dev}`, href: `#/Main#${a.name}`, grp: 'Arrays' });
   }
   for (const s of store.shares()) hits.push({ page: 'Shares', label: `${s.name} (share)`, href: `#/Shares#${s.name}`, grp: 'Shares' });
   return hits;
