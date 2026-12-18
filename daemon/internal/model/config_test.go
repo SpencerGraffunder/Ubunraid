@@ -1,6 +1,11 @@
 package model
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
 
 func TestValidateArray(t *testing.T) {
 	c := Default()
@@ -38,5 +43,32 @@ func TestDeviceAssignments(t *testing.T) {
 		if m[k] != v {
 			t.Errorf("%s: got %q want %q", k, m[k], v)
 		}
+	}
+}
+
+// Issue #17: language/locale plumbing is pruned — but old configs that still
+// carry the keys must load untouched (ignore, never error).
+func TestLanguageKeysPrunedOldConfigsTolerated(t *testing.T) {
+	c := Default()
+	if id := string(c.Settings["identification"]); strings.Contains(id, "locale") {
+		t.Errorf("new default identification still carries locale: %s", id)
+	}
+	if _, bad := c.Settings["language"]; bad {
+		t.Error("new default still has a language section")
+	}
+	old := `{"version":1,"settings":{` +
+		`"identification":{"hostname":"nas","locale":"de_DE.UTF-8","language":"de"},` +
+		`"language":{"ui":"de"}}}`
+	dir := t.TempDir()
+	p := filepath.Join(dir, "ubunraid.json")
+	if err := os.WriteFile(p, []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(p)
+	if err != nil {
+		t.Fatalf("old config with locale/language keys must load: %v", err)
+	}
+	if !strings.Contains(string(got.Settings["identification"]), "de_DE.UTF-8") {
+		t.Error("legacy identification was rewritten instead of kept")
 	}
 }

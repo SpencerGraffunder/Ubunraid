@@ -17,7 +17,8 @@ SETTINGS expands to a two-column panel (like Unraid): System group
 Access, SMB, NFS, FTP, Users, Schedule, Syslog, SMTP email, Web terminal),
 Services group (Docker, VM Manager), Notifications group (Notifications,
 SMTP), Logging (Syslog settings), VMs (VM Manager, CPU pinning stub),
-WebUI (Settings, Language stub), User access (Users, User Preferences stub).
+WebUI (Settings), User access (Users, User Preferences stub). (Issue #17: the
+Language stub is gone — languages live in forks, strings stay English in main.)
 
 ## Page-by-page map
 

@@ -118,7 +118,7 @@ in `devices[]` when not currently an assigned member of any array.
 `GET /api/settings/{section}` and `PUT /api/settings/{section}` (full section
 replace; unknown keys rejected). Sections (v1 fields):
 
-- `identification`: `{hostname, comment, dns:{mode:"auto|manual",servers:[]}, timezone, locale, workgroup}`
+- `identification`: `{hostname, comment, dns:{mode:"auto|manual",servers:[]}, timezone, workgroup}` (issue #17: `locale` pruned — old configs carrying it still load, the key is ignored)
 - `display`: `{theme:"dark", date_format, temperature_unit:"c|f", default_page}`
 - `access`: `{smb:{enabled,workgroup,extras,security:"user" },...}` — SMB and NFS get own sections; `access` holds `{ssh:{enabled,root:"no|prohibit-password"}, web:{port_http:80,port_https:0,https_enabled:false}}`
 - `smb`: `{enabled, workgroup, min_protocol, max_protocol, guest_ok, enable_homes, extras:"raw smb.conf snippet"}`

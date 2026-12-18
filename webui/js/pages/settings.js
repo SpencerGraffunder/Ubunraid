@@ -77,7 +77,7 @@ function menuHtml(compact = false) {
 const MENU_ICONS = { identification: 'tag', display: 'grid', datetime: 'clock', network: 'net', usb: 'usb', boot: 'usb',
   access: 'key', smb: 'share', nfs: 'share', ftp: 'share', users: 'users', share: 'share', disk: 'hdd', scheduler: 'clock',
   docker: 'docker', vm: 'vm', cpupin: 'cpu', notifications: 'bell', smtp: 'mail', syslog: 'doc', web: 'grid',
-  terminal: 'terminal', language: 'list' };
+  terminal: 'terminal' };
 const menuIcon = (k) => MENU_ICONS[k] || 'cog';
 
 function skelSection(item) {
@@ -108,7 +108,6 @@ const S = {
     { k: 'comment', l: 'Comment', t: 'textarea', rows: 2, hint: 'Shown under the logo in the top bar' },
     { k: 'workgroup', l: 'Workgroup / domain' },
     { k: 'timezone', l: 'Time zone', hint: 'IANA name, e.g. Europe/Amsterdam' },
-    { k: 'locale', l: 'Locale' },
     { k: 'dns_mode', l: 'DNS mode', t: 'select', opts: [{ v: 'auto', l: 'Auto (from DHCP)' }, { v: 'manual', l: 'Manual' }], get: (x) => x.dns?.mode, set: (x, val) => ({ ...x, dns: { ...x.dns, mode: val } }) },
     { k: 'dns_servers', l: 'DNS servers', t: 'list', hint: 'space or comma separated', get: (x) => (x.dns?.servers || []).join(', '),
       set: (x, arr) => ({ ...x, dns: { ...x.dns, servers: arr } }) },

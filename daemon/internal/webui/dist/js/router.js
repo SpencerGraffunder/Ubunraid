@@ -32,6 +32,7 @@ export const SETTINGS_MENU = [
   {
     group: 'System',
     items: [
+      { key: 'management', label: 'Management' },
       { key: 'identification', label: 'Identification', api: 'identification' },
       { key: 'display', label: 'Display Settings', api: 'display' },
       { key: 'datetime', label: 'Date & Time', api: 'identification', note: 'folded into Identification' },
@@ -82,7 +83,6 @@ export const SETTINGS_MENU = [
     items: [
       { key: 'web', label: 'WebUI Settings', api: 'web' },
       { key: 'terminal', label: 'Web Terminal', stub: 'M2 — xterm.js over daemon pty' },
-      { key: 'language', label: 'Language', stub: 'planned' },
     ],
   },
 ];
