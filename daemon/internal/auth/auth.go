@@ -15,14 +15,12 @@ import (
 	"os"
 	"strings"
 	"sync"
-	"time"
 
 	"golang.org/x/crypto/argon2"
 )
 
 const (
 	CookieName   = "ubunraid_session"
-	sessionTTL   = 30 * 24 * time.Hour
 	argonTime    = 3
 	argonMemory  = 64 * 1024
 	argonThreads = 2
@@ -100,9 +98,13 @@ func (a *Store) Check(user, pw string) bool {
 
 // ---------- sessions ----------
 
+// IssueToken mints a session token. There is deliberately NO expiry
+// (issue #19): a session ends on explicit logout, credential rotation
+// (the signing key mixes in the current hash — see key()), or loss of the
+// machine secret — never on a clock. Tokens issued by 0.1.0 carried an
+// exp component; ValidUser still accepts that legacy shape.
 func (a *Store) IssueToken(user string) string {
-	exp := time.Now().Add(sessionTTL).Unix()
-	body := user + "|" + itoa64(exp) + "|" + nonce()
+	body := user + "|" + nonce()
 	mac := a.sign(body)
 	return base64.RawURLEncoding.EncodeToString([]byte(body)) + "." + mac
 }
@@ -121,18 +123,11 @@ func (a *Store) ValidUser(token string) (string, bool) {
 		return "", false
 	}
 	f := strings.Split(body, "|")
-	if len(f) != 3 {
-		return "", false
-	}
-	var exp int64
-	for _, c := range f[1] {
-		v := idx64(byte(c))
-		if v < 0 { // not in the alphabet64 set — never a valid encoding
-			return "", false
-		}
-		exp = exp*62 + v
-	}
-	if time.Now().Unix() > exp {
+	// Current tokens are user|nonce; the legacy 0.1.0 shape was
+	// user|exp|nonce and its exp is NO LONGER enforced (issue #19 — a
+	// session must survive any clock; it ends via logout, credential
+	// rotation, or machine-secret loss only).
+	if len(f) != 2 && len(f) != 3 {
 		return "", false
 	}
 	return f[0], true
@@ -181,26 +176,6 @@ func machineKey(hint string) []byte {
 		_ = os.WriteFile(hint, k, 0o600)
 	}
 	return k
-}
-
-const alphabet64 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
-
-func itoa64(v int64) string {
-	if v == 0 {
-		return "0"
-	}
-	var b [12]byte
-	i := len(b)
-	for v > 0 {
-		i--
-		b[i] = alphabet64[v%62]
-		v /= 62
-	}
-	return string(b[i:])
-}
-
-func idx64(c byte) int64 {
-	return int64(strings.IndexByte(alphabet64, c))
 }
 
 func nonce() string {

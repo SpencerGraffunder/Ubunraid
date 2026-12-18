@@ -185,6 +185,8 @@ const routes = [
   ['POST', /^\/api\/login$/, (m, b) => {
     if (!b?.password) return err(401, 'bad_credentials', 'Password is required');
     if (b.password === 'bad' || b.password === 'wrong') return err(401, 'bad_credentials', 'Invalid username or password');
+    // Issue #19 acceptance: a locked-out IP must render "retry in Ns".
+    if (b.password === 'locked') return err(429, 'try_later', 'too many login attempts; retry in 45s');
     sessionStorage.removeItem('ub:mock-loggedout'); // survive the reload like a real session cookie would
     DB.authed = true;
     return { ok: true };

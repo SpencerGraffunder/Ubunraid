@@ -103,6 +103,10 @@ async function boot() {
   });
   store.on('unauthorized', () => {
     closeSse();
+    // A 401 while authenticated means the SERVER rejected the session
+    // (password rotated / machine secret gone) — say so on the login card
+    // instead of an anonymous form (issue #19).
+    if (store.S.me) store.S.sessionEnded = true;
     store.setMe(null);
     navigate('/login', { replace: true });
   });
