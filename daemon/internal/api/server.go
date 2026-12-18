@@ -273,8 +273,10 @@ func (s *Server) hLogin(w http.ResponseWriter, r *http.Request) {
 	ip := loginIP(r)
 	release, wait := s.guard.acquire(ip)
 	if release == nil {
-		w.Header().Set("Retry-After", fmt.Sprint(int(wait.Seconds())+1))
-		writeErr(w, http.StatusTooManyRequests, "try_later", "too many login attempts; wait")
+		secs := int(wait.Seconds()) + 1
+		w.Header().Set("Retry-After", fmt.Sprint(secs))
+		writeErr(w, http.StatusTooManyRequests, "try_later",
+			fmt.Sprintf("too many login attempts; retry in %ds", secs))
 		return
 	}
 	var body struct {
@@ -307,9 +309,14 @@ func orRoot(u string) string {
 }
 
 func (s *Server) setSession(w http.ResponseWriter) {
+	// Persistent 10-year cookie (issue #19): no login/session timeout for
+	// normal use. The TOKEN itself carries no expiry either; the real
+	// invalidation events are logout (cookie cleared below), credential
+	// rotation (signing key changes), and machine-secret loss.
 	http.SetCookie(w, &http.Cookie{
 		Name: auth.CookieName, Value: s.App.Auth.IssueToken("root"),
-		Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 30 * 24 * 3600,
+		Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode,
+		MaxAge: 10 * 365 * 24 * 3600,
 	})
 }
 

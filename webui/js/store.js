@@ -16,6 +16,9 @@ export const S = {
   /** 'on' | 'wait' | 'off' */
   conn: 'wait',
   connNote: '',
+  /** true right after a live session was rejected (401) — the login card
+   *  shows this distinctly from a bad-password failure (issue #19). */
+  sessionEnded: false,
   rev: 0,
   prefs: { tempUnit: 'c' },
 };

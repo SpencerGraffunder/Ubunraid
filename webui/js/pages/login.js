@@ -57,6 +57,8 @@ export function render(ctx) {
   return `<div class="auth"><div class="auth-card">
     <div class="ah">${logo()}<h1>Ubunraid</h1><div class="muted">Sign in as root</div></div>
     <div class="ab">
+      ${store.S.sessionEnded ? `<div class="err-box">Your session is no longer valid — the password
+        changed or the server was reinstalled. Sign in again.</div>` : ''}
       <label class="lbl" for="luser">Username</label>
       <input type="text" id="luser" value="root" readonly>
       <label class="lbl" for="lpass">Password</label>
@@ -158,6 +160,9 @@ export function mount(ctx, root) {
   }
 
   const pass = root.querySelector('#lpass');
+  // The session-ended banner is one-shot: it explains the redirect that just
+  // happened, then a manual reload of #/login shows the plain form again.
+  store.S.sessionEnded = false;
   const errBox = root.querySelector('#login-err');
   const onLogin = async () => {
     const btn = root.querySelector('#login');
@@ -168,7 +173,15 @@ export function mount(ctx, root) {
       toast('Welcome back', { level: 'ok', timeout: 2200 });
       dispatchEvent(new CustomEvent('ub:authed'));
     } catch (e) {
-      errBox.innerHTML = `<div class="err-box">${esc(e?.status === 401 ? 'Invalid password — try again.' : e?.message || 'Login failed')}</div>`;
+      // Distinct words for every failure mode (issue #19): a locked-out IP
+      // sees "too many attempts, retry in Ns"; a rejected/rotated session is
+      // announced by the card banner above the form; only a plain 401 reads
+      // as "invalid password".
+      let msg = 'Login failed';
+      if (e?.code === 'try_later') msg = e.message || 'Too many attempts — wait before retrying';
+      else if (e?.status === 401) msg = 'Invalid password — try again.';
+      else if (e?.message) msg = e.message;
+      errBox.innerHTML = `<div class="err-box">${esc(msg)}</div>`;
       pass.select();
     } finally {
       btn.classList.remove('wait');
