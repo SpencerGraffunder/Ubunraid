@@ -27,6 +27,12 @@ import (
 
 var version = "0.1.0-dev"
 
+// rootFlag carries the parsed --root to newApp so subcommands re-init
+// paths with the SAME sandbox prefix. Passing "" here used to reset
+// paths.Root to "/" (or $UBUNRAID_ROOT), clobbering the flag value
+// parsed in main (issue #25).
+var rootFlag string
+
 func main() {
 	if len(os.Args) < 2 {
 		fmt.Fprintln(os.Stderr, "usage: ubunraid serve|mover|firstboot|status|version")
@@ -38,6 +44,7 @@ func main() {
 	addr := fs.String("addr", ":80", "listen address for serve")
 	noAuto := fs.Bool("no-autostart", false, "skip array autostart (dev)")
 	_ = fs.Parse(os.Args[2:])
+	rootFlag = *root
 
 	if err := paths.Init(*root); err != nil {
 		fmt.Fprintln(os.Stderr, "paths:", err)
@@ -62,7 +69,7 @@ func main() {
 }
 
 func newApp() *app.App {
-	a, err := app.New("", version)
+	a, err := app.New(rootFlag, version)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "init:", err)
 		os.Exit(1)
