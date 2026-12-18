@@ -212,6 +212,33 @@ await step('wizard blocks parity smaller than largest data disk', async () => {
   if (!/parity/i.test(note)) throw new Error('no parity sizing hint');
   await p.keyboard.press('Escape');
 });
+await step('parity pick shows disabled-with-note on the data step (#11)', async () => {
+  await p.locator('#subnav [data-act=add-array]').click();
+  await p.waitForTimeout(600);
+  await has('.modal');
+  await p.locator('.modal [data-act=w-next]').first().click();   // name -> parity
+  await p.waitForTimeout(450);
+  const pick = p.locator('.modal .dev-pick input[data-bucket=parity]:not([disabled])').first();
+  await pick.check();
+  const heldId = await pick.getAttribute('data-id');
+  await p.locator('.modal [data-act=w-next]').first().click();   // parity -> data
+  await p.waitForTimeout(450);
+  const held = p.locator(`.modal .dev-pick input[data-id="${heldId}"]`);
+  if (!(await held.count())) throw new Error('parity disk vanished from data step (list must never reorder)');
+  if (!(await held.isDisabled())) throw new Error('parity disk is selectable on the data step');
+  const rowText = await p.locator(`.modal .dev-pick label:has(input[data-id="${heldId}"])`).textContent();
+  if (!/selected as parity/i.test(rowText || '')) throw new Error('no inline note: ' + (rowText || '').slice(0, 120));
+  await p.screenshot({ path: `${OUT}/x-wizard-held.png` });
+  // Cache step must also grey it out (and the data pick too, once made).
+  const firstData = p.locator('.modal .dev-pick input[data-bucket=disks]:not([disabled])').first();
+  await firstData.check();
+  await p.locator('.modal [data-act=w-next]').first().click();   // data -> cache
+  await p.waitForTimeout(450);
+  const cacheRow = await p.locator(`.modal .dev-pick label:has(input[data-id="${heldId}"])`).textContent();
+  if (!/selected as parity/i.test(cacheRow || '')) throw new Error('cache step lost the note');
+  await p.screenshot({ path: `${OUT}/x-wizard-held-cache.png` });
+  await p.keyboard.press('Escape');
+});
 await step('empty state when no arrays (?mock=min)', async () => {
   await nav('/?mock=min#/Main', 1500);
   const t = await p.locator('#outlet').textContent();
