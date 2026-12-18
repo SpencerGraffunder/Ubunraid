@@ -83,7 +83,6 @@ export const SETTINGS_MENU = [
     items: [
       { key: 'web', label: 'WebUI Settings', api: 'web' },
       { key: 'terminal', label: 'Web Terminal', stub: 'M2 — xterm.js over daemon pty' },
-      { key: 'language', label: 'Language', stub: 'planned' },
     ],
   },
 ];

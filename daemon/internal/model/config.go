@@ -129,7 +129,7 @@ func (c *Config) ApplyDefaults() {
 		c.Settings = map[string]json.RawMessage{}
 	}
 	for sec, def := range map[string]string{
-		"identification": `{"hostname":"","comment":"","timezone":"Etc/UTC","locale":"en_US.UTF-8","workgroup":"WORKGROUP","dns":{"mode":"auto","servers":[]}}`,
+		"identification": `{"hostname":"","comment":"","timezone":"Etc/UTC","workgroup":"WORKGROUP","dns":{"mode":"auto","servers":[]}}`,
 		"display":        `{"theme":"dark","date_format":"YYYY-MM-DD HH:MM","temperature_unit":"c","default_page":"Main"}`,
 		"access":         `{"ssh":{"enabled":true,"root":"prohibit-password"},"web":{"port_http":80,"port_https":0,"https_enabled":false}}`,
 		"smb":            `{"enabled":true,"workgroup":"WORKGROUP","min_protocol":"","max_protocol":"","guest_ok":true,"enable_homes":false,"extras":""}`,

@@ -29,10 +29,28 @@ export function render(ctx) {
   const item = findItem(key);
   if (item?.stub) return stubHtml(item);
   if (item?.href) return `<div class="card"><div class="card-body"><p>See <a href="${item.href}">${esc(item.label)}</a>.</p></div></div>`;
+  if (key === 'management') return managementHtml();
   if (!item) return unknownHtml(key);
   return `<div class="grid settings">
     <aside>${menuHtml(true)}</aside>
     <div id="section-host">${skelSection(item)}</div></div>`;
+}
+
+/* Management: relocated facts from the retired Management Access bar (#6) */
+function managementHtml() {
+  const sy = store.system();
+  if (!sy) return `<div class="card"><div class="card-body"><div class="sk" style="margin:1rem"></div></div></div>`;
+  const insecure = store.S.status?.insecure || store.S.status?.need_password;
+  return `<div class="grid settings">
+    <aside>${menuHtml(true)}</aside>
+    <div id="section-host"><div class="card" id="mgmt-summary"><div class="card-head"><h2>${icon('cog')} Management</h2>
+      <span class="sep"></span><span class="sub">this system</span></div>
+    <div class="card-body"><dl class="kv cols">
+      <dt>Hostname</dt><dd>${esc(sy.hostname || '—')}</dd>
+      <dt>Web UI</dt><dd>Ubunraid ${esc(sy.version || '—')}</dd>
+      <dt>Addresses</dt><dd class="mono">${(sy.ip || []).map((i) => esc(i)).join(', ') || '—'}</dd>
+      <dt>Security</dt><dd>${insecure ? `<a class="chip-warn" href="#/login?mode=setpw">${icon('lock')} unprotected — set password</a>` : pill('password protected', 'ok')} <a class="tiny" href="#/Settings/access">manage access →</a></dd>
+    </dl></div></div></div></div>`;
 }
 
 function findItem(key) {
@@ -59,7 +77,7 @@ function menuHtml(compact = false) {
 const MENU_ICONS = { identification: 'tag', display: 'grid', datetime: 'clock', network: 'net', usb: 'usb', boot: 'usb',
   access: 'key', smb: 'share', nfs: 'share', ftp: 'share', users: 'users', share: 'share', disk: 'hdd', scheduler: 'clock',
   docker: 'docker', vm: 'vm', cpupin: 'cpu', notifications: 'bell', smtp: 'mail', syslog: 'doc', web: 'grid',
-  terminal: 'terminal', language: 'list' };
+  terminal: 'terminal' };
 const menuIcon = (k) => MENU_ICONS[k] || 'cog';
 
 function skelSection(item) {
@@ -90,7 +108,6 @@ const S = {
     { k: 'comment', l: 'Comment', t: 'textarea', rows: 2, hint: 'Shown under the logo in the top bar' },
     { k: 'workgroup', l: 'Workgroup / domain' },
     { k: 'timezone', l: 'Time zone', hint: 'IANA name, e.g. Europe/Amsterdam' },
-    { k: 'locale', l: 'Locale' },
     { k: 'dns_mode', l: 'DNS mode', t: 'select', opts: [{ v: 'auto', l: 'Auto (from DHCP)' }, { v: 'manual', l: 'Manual' }], get: (x) => x.dns?.mode, set: (x, val) => ({ ...x, dns: { ...x.dns, mode: val } }) },
     { k: 'dns_servers', l: 'DNS servers', t: 'list', hint: 'space or comma separated', get: (x) => (x.dns?.servers || []).join(', '),
       set: (x, arr) => ({ ...x, dns: { ...x.dns, servers: arr } }) },
