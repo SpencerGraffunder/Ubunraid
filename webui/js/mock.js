@@ -253,7 +253,7 @@ const routes = [
       },
       op: { action: 'idle', pct: 0, mbps: 0, eta_s: 0, errors: 0, repaired: 0, dry: false, started: null, run_id: null },
       last_op: null,
-      mover: { schedule: 'daily', days: [0, 1, 2, 3, 4, 5, 6], agedays: b.cache?.agedays ?? 7, last: null },
+      mover: { schedule: 'daily', days: [0, 1, 2, 3, 4, 5, 6], agedays: b.cache?.agedays ?? 0, hour: b.cache?.hour ?? 3, minute: b.cache?.minute ?? 0, last: null },
       history: [],
     };
     DB.state.arrays.push(arr);
@@ -272,6 +272,9 @@ const routes = [
       a.cache = { ...a.cache, mode: b.cache.devices?.length ? 'devices' : b.cache.bootfree ? 'bootfree' : 'none',
         bootfree: { ...a.cache.bootfree, enabled: !!b.cache.bootfree },
         devices: (b.cache.devices || []).map((id, i) => mkMember(devById(id), a.name, `cache${i + 1}`, a.fs)) };
+      // #12: mover settings ride the cache spec — daily at hour:minute, no age gate
+      a.mover = { ...a.mover, schedule: 'daily', agedays: b.cache.agedays ?? 0,
+        hour: b.cache.hour ?? a.mover?.hour ?? 3, minute: b.cache.minute ?? a.mover?.minute ?? 0 };
     }
     pushState(60);
     return a;

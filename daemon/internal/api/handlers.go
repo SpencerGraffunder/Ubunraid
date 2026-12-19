@@ -84,6 +84,8 @@ type arrayBody struct {
 		Devices  []string `json:"devices"`
 		Bootfree bool     `json:"bootfree"`
 		AgeDays  int      `json:"agedays"`
+		Hour     int      `json:"hour"`
+		Minute   int      `json:"minute"`
 	} `json:"cache"`
 }
 
@@ -92,7 +94,9 @@ func (b arrayBody) toModel() *model.Array {
 	a.Cache.Devices = b.Cache.Devices
 	a.Cache.Bootfree = b.Cache.Bootfree
 	a.Cache.AgeDays = b.Cache.AgeDays // 0 is a valid age ("move everything"); negative = unset (mover defaults)
-	a.Cache.Schedule = "daily"
+	a.Cache.Schedule = "daily"        // mover runs daily (#12): only the hour/minute are configurable
+	a.Cache.Hour = b.Cache.Hour
+	a.Cache.Minute = b.Cache.Minute
 	return a
 }
 

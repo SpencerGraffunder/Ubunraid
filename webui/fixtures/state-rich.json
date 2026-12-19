@@ -180,7 +180,7 @@
      5,
      6
     ],
-    "agedays": 7,
+    "agedays": 0, "hour": 2, "minute": 0,
     "last": {
      "at": "2026-12-10T06:44:27.000Z",
      "moved_files": 412,
@@ -446,7 +446,7 @@
     "days": [
      0
     ],
-    "agedays": 14,
+    "agedays": 0, "hour": 6, "minute": 30,
     "last": {
      "at": "2026-12-07T18:41:07.000Z",
      "moved_files": 88,

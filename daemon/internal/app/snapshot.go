@@ -84,6 +84,8 @@ type SnapMover struct {
 	Schedule string    `json:"schedule"`
 	Days     []int     `json:"days"`
 	AgeDays  int       `json:"agedays"`
+	Hour     int       `json:"hour"`
+	Minute   int       `json:"minute"`
 	Last     *SnapRec2 `json:"last"`
 }
 
@@ -206,6 +208,8 @@ func (a *App) Snapshot() map[string]any {
 		sa.Mover.AgeDays = arr.Cache.AgeDays
 		sa.Mover.Schedule = arr.Cache.Schedule
 		sa.Mover.Days = arr.Cache.Days
+		sa.Mover.Hour = arr.Cache.Hour
+		sa.Mover.Minute = arr.Cache.Minute
 		if moverLast != nil {
 			sa.Mover.Last = &SnapRec2{
 				At:         moverLast.At.UTC().Format("2006-01-02T15:04:05Z07:00"),
