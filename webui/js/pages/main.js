@@ -156,9 +156,10 @@ function arrayCardHtml(a) {
 
 function moverHtml(a) {
   const m = a.mover || {};
-  const days = (m.days || []).length === 7 ? 'every day' : `days ${(m.days || []).join(',')}`;
+  const pad = (n) => String(n).padStart(2, '0');
+  const at = `${pad(m.hour ?? 3)}:${pad(m.minute ?? 0)}`;
   return `<dl class="kv">
-    <dt>Schedule</dt><dd>${esc(m.schedule || 'daily')} · ${esc(days)} · files older than ${esc(m.agedays ?? 7)} days</dd>
+    <dt>Schedule</dt><dd>daily at ${esc(at)} — every cached file moves on each run</dd>
     <dt>Last run</dt><dd>${m.last ? `${esc(rel(m.last.at))} — ${esc(m.last.moved_files)} files (${esc(fmtBytes(m.last.moved_b))}) ${esc(m.last.result)}` : 'never'}</dd>
   </dl>`;
 }
@@ -550,20 +551,26 @@ function assignmentsDialog(name, parent) {
 
 function moverDialog(name, parent) {
   const a = store.arrayByName(name);
+  // Unraid semantics (#12): the mover runs daily and moves whatever is on
+  // cache — the schedule only asks WHEN, never how old files must be.
   const fields = [
-    { k: 'schedule', l: 'Frequency', t: 'select', opts: [{ v: 'daily', l: 'Daily' }, { v: 'weekly', l: 'Weekly' }, { v: 'monthly', l: 'Monthly' }] },
-    { k: 'agedays', l: 'Move files older than', t: 'number', min: 0, max: 3650, hint: '0 moves everything on every run' },
-    { k: 'days', l: 'Days of week', t: 'list', hint: '0 = Sunday … 6 = Saturday', sep: ',' },
+    { k: 'hour', l: 'Run daily at hour', t: 'number', min: 0, max: 23, hint: '0–23' },
+    { k: 'minute', l: 'and minute', t: 'number', min: 0, max: 59, hint: '0–59' },
   ];
-  const vals = { schedule: a.mover?.schedule || 'daily', agedays: a.mover?.agedays ?? 7, days: (a.mover?.days || [0, 1, 2, 3, 4, 5, 6]).join(',') };
+  const vals = { hour: a.mover?.hour ?? 3, minute: a.mover?.minute ?? 0 };
   dialog({ title: `Mover schedule — ${name}`, size: 'narrow', body: formHtml(fields, vals), okLabel: 'Apply',
     onMount: (x) => wireForm(x.body),
     onOk: async (x) => {
       const v = readForm(x.body, fields);
-      const patch = { mover: { schedule: v.schedule, agedays: Number(v.agedays), days: String(v.days).split(',').map((n) => Number(n)).filter((n) => !Number.isNaN(n)) } };
-      await api.patchArray(name, patch).catch(() => {
-        throw new Error('Mover schedule lives in settings/scheduler for this daemon version');
-      });
+      const patch = { cache: {
+        devices: (a.cache?.devices || []).map((dd) => dd.id ?? dd),
+        bootfree: !!a.cache?.bootfree?.enabled,
+        agedays: 0,
+        hour: Number(v.hour) || 0,
+        minute: Number(v.minute) || 0,
+      } };
+      await api.patchArray(name, patch);
+      await store.forceRefresh();
       parent?.close();
       toast('Mover schedule saved', { level: 'ok' });
       return true;

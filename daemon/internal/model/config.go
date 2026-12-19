@@ -20,6 +20,7 @@ type CacheSpec struct {
 	Schedule string   `json:"schedule"` // disabled|hourly|daily|weekly|custom
 	Days     []int    `json:"days"`     // 0=Sun..6=Sat (for weekly)
 	Hour     int      `json:"hour"`
+	Minute   int      `json:"minute"`
 }
 
 type Array struct {
