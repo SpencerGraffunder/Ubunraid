@@ -80,6 +80,12 @@ svg.ic{width:1.5rem;height:1.5rem;fill:none;stroke:currentColor;stroke-width:1.7
 .card{background:var(--card);border:1px solid var(--border-soft);border-radius:var(--radius);
   box-shadow:0 1px 3px rgba(0,0,0,.5);overflow:hidden}
 .card+.card{margin-top:1.4rem}
+/* #8 root cause: `.card+.card` also matches the SECOND card sitting beside the first
+   in the DOM (grid cells), so any `.grid c2/c3/side` row's right-hand card got pushed
+   down by 1.4rem while the left card stayed — e.g. Activity's "Update history" vs
+   "Syslog tail" (measured 14px offset). Grid `gap` already owns the vertical rhythm
+   between grid children, so stacked-card margin must not apply to them. */
+.grid>.card,.grid>.card+.card{margin-top:0}
 .card-head{display:flex;align-items:center;gap:1rem;padding:.9rem 1.2rem;background:linear-gradient(180deg,#2d2d2d,#262626);
   border-bottom:1px solid #1a1a1a;min-height:4.4rem;flex-wrap:wrap}
 .card-head h2,.card-head h3{display:flex;align-items:center;gap:.7rem}
