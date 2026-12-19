@@ -77,7 +77,7 @@ body{padding-top:var(--topbar-h);
 .pill.err{background:#8d1414;color:#ffd7d7}
 .pill.info{background:#0b4c73;color:#cfeaff}
 .pill.mute{background:var(--g700);color:var(--g400)}
-.toasts{position:fixed;right:1.2rem;bottom:3.4rem;z-index:400;display:flex;flex-direction:column;gap:.8rem;
+.toasts{position:fixed;right:1.2rem;top:calc(var(--topbar-h) + var(--subnav-h) + .5rem);z-index:400;display:flex;flex-direction:column;gap:.8rem;
   max-width:min(360px,88vw)}
 .toast{background:var(--opac);border:1px solid var(--border);border-left:3px solid var(--brand);
   border-radius:var(--radius);padding:.9rem 1.1rem;box-shadow:var(--shadow);font-size:1.25rem}
