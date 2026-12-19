@@ -333,6 +333,7 @@ table.tbl.pillrows td:first-child{white-space:nowrap}
 .dev-row.picked{border-color:var(--brand);background:rgba(255,140,47,.07)}
 .dev-row .mm{font-family:var(--mono);font-size:1.1rem;color:var(--fg-alt)}
 .dev-row.dis{opacity:.55}
+.dev-row .mm.held{color:var(--warn)}
 .drop{width:100%;min-height:5.6rem;border:1px dashed var(--border);border-radius:4px;padding:.8rem;display:flex;
   gap:.6rem;flex-wrap:wrap;align-items:center;background:#191919}
 .drop .ph{color:var(--fg-dis);font-size:1.2rem}

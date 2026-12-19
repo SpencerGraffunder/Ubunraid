@@ -712,13 +712,20 @@ export function addArrayWizard({ presetDevices = [], presetArray = null, presetS
         const on = chosen.includes(d.id);
         const tooSmall = bucket === 'parity' && minSize && d.size_b < minSize;
         const full = maxPick && chosen.length >= maxPick && !on;
-        const dis = tooSmall || full;
+        // Issue #11: a disk already chosen on another step of the wizard
+        // stays in the list — never hidden, never reordered — but disabled,
+        // with the reason inline so the user knows where it went.
+        const held = bucket !== 'parity' && WIZ.parity.includes(d.id) ? 'Selected as parity'
+          : bucket !== 'disks' && WIZ.disks.includes(d.id) ? 'Selected as data'
+          : bucket !== 'cache' && WIZ.cache.includes(d.id) ? 'Selected as cache' : '';
+        const dis = tooSmall || full || !!held;
         return `<label class="dev-row ${on ? 'picked' : ''} ${dis ? 'dis' : ''}" title="${
-          tooSmall ? 'Smaller than the largest data disk — parity must cover it' : full ? `At most ${maxPick} parity disks` : ''
+          esc(held || (tooSmall ? 'Smaller than the largest data disk — parity must cover it' : full ? `At most ${maxPick} parity disks` : ''))
         }">
           <input type="${bucket === 'disks' || bucket === 'cache' ? 'checkbox' : 'checkbox'}" data-bucket="${bucket}" data-id="${esc(d.id)}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''}>
           <span><b>${esc(d.model)}</b> <span class="mm">${esc(d.dev)} · ${esc(d.serial)}</span>
-            <span class="mm">${esc(d.transport)}${d.removable ? ' · removable' : ''}${d.fs ? ` · existing ${esc(d.fs)} will be reformatted` : ' · blank'}</span></span>
+            <span class="mm">${esc(d.transport)}${d.removable ? ' · removable' : ''}${d.fs ? ` · existing ${esc(d.fs)} will be reformatted` : ' · blank'}</span>${
+            held ? `<span class="mm held">${esc(held)}</span>` : ''}</span>
           <span class="mono">${esc(fmtBytes(d.size_b))}</span></label>`;
       })
       .join('')}</div>`;
@@ -758,6 +765,9 @@ export function addArrayWizard({ presetDevices = [], presetArray = null, presetS
     if (s === 2 && !WIZ.disks.length) return 'Pick at least one data disk.';
     if (s === 1 && WIZ.parity.length > 2) return 'At most two parity disks.';
     if (s === 4) {
+      // Issue #11: every device lands in exactly one role at finish.
+      const all = [...WIZ.parity, ...WIZ.disks, ...WIZ.cache];
+      if (new Set(all).size !== all.length) return 'Each device may only be used once.';
       const maxData = Math.max(...WIZ.disks.map((id) => store.deviceById(id)?.size_b || 0));
       for (const id of WIZ.parity) if ((store.deviceById(id)?.size_b || 0) < maxData)
         return 'Every parity disk must be at least as large as the biggest data disk.';
@@ -830,6 +840,13 @@ export function addArrayWizard({ presetDevices = [], presetArray = null, presetS
         const id = i.dataset.id;
         const set = new Set(WIZ[bucket]);
         if (i.checked) {
+          // Issue #11 defense-in-depth: a device chosen on another step can
+          // never be double-added, even from a stale DOM.
+          const other = ['parity', 'disks', 'cache'].find((b) => b !== bucket && WIZ[b].includes(id));
+          if (other) {
+            i.checked = false;
+            return toast('This device is already chosen on another step', { level: 'warn' });
+          }
           if (bucket === 'parity' && set.size >= 2) {
             i.checked = false;
             return toast('At most two parity disks', { level: 'warn' });
