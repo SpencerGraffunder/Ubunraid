@@ -7,6 +7,7 @@ import { icon } from './icons.js';
 import * as store from './store.js';
 import * as api from './api.js';
 import { NAV, SETTINGS_MENU, TOOLS_MENU, routeHref } from './router.js';
+import { pref as themePref, set as setThemePref } from './theme.js';
 
 /* ================================================================ toasts */
 let toastHost = null;
@@ -628,12 +629,18 @@ function localSearchIndex() {
 
 function powerMenuHtml() {
   const insecure = store.S.status?.insecure;
+  const tick = (p) => (themePref() === p ? icon('check') : '<span style="width:1.8rem;display:inline-block" aria-hidden="true"></span>');
   return `<div class="grp">${esc(store.S.me?.user || 'root')} · ${esc(store.S.me?.role || 'admin')}</div>
     <button data-act="pl-reboot">${icon('refresh')} Reboot</button>
     <button data-act="pl-powerdown">${icon('power')} Power Down</button>
     <button data-act="pl-shutdown">${icon('stop')} Shutdown</button>
     <div class="sep"></div>
     <button data-act="pl-spindown">${icon('hdd')} Spin down all disks</button>
+    <div class="sep"></div>
+    <div class="grp">Theme</div>
+    <button data-act="th-auto">${tick('auto')} Follow browser</button>
+    <button data-act="th-light">${tick('light')} Light</button>
+    <button data-act="th-dark">${tick('dark')} Dark</button>
     <div class="sep"></div>
     ${insecure ? `<button data-act="pl-setpw">${icon('key')} Set root password</button>` : `<button data-act="pl-setpw">${icon('key')} Change password</button>`}
     <button data-act="pl-logout">${icon('log-out')} Log Out</button>`;
@@ -849,6 +856,18 @@ export function mountChrome() {
     'goto-activity': () => {
       closeAll();
       location.hash = '#/Activity';
+    },
+    'th-auto': () => {
+      setThemePref('auto');
+      powerMenu.innerHTML = powerMenuHtml();
+    },
+    'th-light': () => {
+      setThemePref('light');
+      powerMenu.innerHTML = powerMenuHtml();
+    },
+    'th-dark': () => {
+      setThemePref('dark');
+      powerMenu.innerHTML = powerMenuHtml();
     },
     'pl-reboot': () => powerFlow('reboot', 'Reboot the server?'),
     'pl-shutdown': () => powerFlow('shutdown', 'Shut the server down?'),
