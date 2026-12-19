@@ -76,7 +76,26 @@ svg.ic{width:1.5rem;height:1.5rem;fill:none;stroke:currentColor;stroke-width:1.7
 .grid.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .grid.side{grid-template-columns:minmax(0,1fr) 32rem}
 .grid.settings{grid-template-columns:22rem minmax(0,1fr);align-items:start}
-@media (max-width:1000px){.grid.c2,.grid.c3,.grid.side,.grid.settings{grid-template-columns:minmax(0,1fr)}}
+/* #15: the Settings/Tools rail + section directory emitted .menu-group/.menu-item/.chip-on
+   but app.css never defined them — unstyled links stacked tight left ("section titles
+   bunch up", no visible highlight). These are the missing styles; the rail collapses to a
+   wrapped chip row with the single-column grid under 1000px. */
+.menu-group{margin:0 0 1.1rem}
+.menu-group:last-child{margin-bottom:0}
+.menu-group h4{margin:0 0 .35rem;padding:0 .9rem;font:inherit;font-size:1.05rem;font-variant:small-caps;
+  letter-spacing:.1rem;color:var(--fg-alt);font-weight:700}
+.menu-items{display:flex;flex-direction:column}
+.menu-item{display:flex;align-items:center;gap:.7rem;padding:.45rem .9rem;border-radius:3px;color:var(--fg-alt);
+  font-size:1.25rem;border-left:2px solid transparent;line-height:1.35}
+a.menu-item:hover{color:var(--fg);background:var(--hover);text-decoration:none}
+/* .outlet a:visited (0,2,1) in index.html outranks a plain class rule — match its shape */
+a.menu-item.on,a.menu-item.on:visited{color:var(--brand);background:rgba(255,140,47,.09);border-left-color:var(--brand)}
+.menu-item .ic{width:1.6rem;height:1.6rem;flex:none;opacity:.85}
+.chip-on{color:var(--brand);border-color:var(--brand)}
+.dir-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(20rem,1fr));gap:1.4rem 2rem}
+@media (max-width:1000px){.grid.c2,.grid.c3,.grid.side,.grid.settings{grid-template-columns:minmax(0,1fr)}
+  .grid.settings>aside .menu-items{flex-direction:row;flex-wrap:wrap;gap:.2rem}
+  .grid.settings>aside .menu-item{border-left:0;border-radius:14px;padding:.3rem .8rem}}
 .card{background:var(--card);border:1px solid var(--border-soft);border-radius:var(--radius);
   box-shadow:0 1px 3px rgba(0,0,0,.5);overflow:hidden}
 .card+.card{margin-top:1.4rem}

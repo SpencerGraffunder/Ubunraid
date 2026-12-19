@@ -26,7 +26,7 @@ const LOGS = {
 
 export function render(ctx) {
   const key = ctx.params.section;
-  if (!key) return menuHtml();
+  if (!key) return overviewHtml();
   const item = findItem(key);
   if (item?.stub) return stubHtml(item);
   return `<div class="grid settings"><aside>${menuHtml(true)}</aside><div id="tool-host">${sectionHtml(key)}</div></div>`;
@@ -50,18 +50,31 @@ function sectionHtml(key) {
     <p>Nothing here for <code>${esc(key)}</code>. <a href="#/Tools">Back to tools</a>.</p></div></div>`;
 }
 
+function menuGroupsHtml(cur) {
+  return TOOLS_MENU.map((g) => `<div class="menu-group"><h4>${esc(g.group)}</h4>
+    <div class="menu-items">${g.items
+      .map(
+        (it) => `<a class="menu-item ${it.key === cur ? 'on' : ''}" href="#/Tools/${it.key}">${icon(toolIcon(it.key))}
+          <span>${esc(it.label)}</span>${it.stub ? '<span class="soon">soon</span>' : ''}</a>`,
+      )
+      .join('')}</div></div>`).join('');
+}
+
 function menuHtml(compact = false) {
   const cur = location.hash.split('/')[2]?.split('?')[0] || '';
   return `<div class="card"${compact ? ' style="position:sticky;top:calc(var(--topbar-h) + var(--subnav-h) + 1rem)"' : ''}>
     ${compact ? `<div class="card-head"><h2>${icon('cog')} Tools</h2></div>` : `<div class="card-head"><h2>${icon('cog')} Tools</h2>
       <span class="sep"></span><span class="sub">logs, info, diagnostics</span></div>`}
-    <div class="card-body${compact ? ' tight' : ''}">${TOOLS_MENU.map((g) => `<div class="menu-group"><h4>${esc(g.group)}</h4>
-      <div class="menu-items">${g.items
-        .map(
-          (it) => `<a class="menu-item ${it.key === cur ? 'on' : ''}" href="#/Tools/${it.key}">${icon(toolIcon(it.key))}
-            <span>${esc(it.label)}</span>${it.stub ? '<span class="soon">soon</span>' : ''}</a>`,
-        )
-        .join('')}</div></div>`).join('')}</div></div>`;
+    <div class="card-body${compact ? ' tight' : ''}">${menuGroupsHtml(cur)}</div></div>`;
+}
+
+/* #15: root view shares the two-pane shell — rail + section-directory pane. */
+function overviewHtml() {
+  return `<div class="grid settings"><aside>${menuHtml(true)}</aside>
+    <div class="card"><div class="card-head"><h2>${icon('cog')} Tools</h2>
+      <span class="sep"></span><span class="sub">logs, info, diagnostics — pick a tool</span></div>
+      <div class="card-body dir-grid">${menuGroupsHtml('')}</div>
+    </div></div>`;
 }
 
 const ICONS = { syslog: 'doc', ubunraid: 'doc', dmesg: 'doc', parity: 'parity', mover: 'move', dockerlogs: 'docker',
