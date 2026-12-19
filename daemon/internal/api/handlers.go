@@ -1345,6 +1345,20 @@ func demuxDockerLog(b []byte) []string {
 	return out
 }
 
+// cdromDisableSed comments out any deb line mentioning cdrom (covers both
+// `cdrom:` URIs and `file:/cdrom` installer leftovers).
+const cdromDisableSed = `s|^([[:space:]]*deb[^#].*cdrom.*)|# ubunraid-disabled: \1|`
+
+// dockerInstallScript builds the in-unit install script (#9): it first
+// disables any installer-cdrom apt sources — their Packages fetch is fatal to
+// apt-get update once the install medium is unmounted — then installs Docker.
+func dockerInstallScript() string {
+	disableCdrom := `for f in /etc/apt/sources.list /etc/apt/sources.list.d/*; do [ -f "$f" ] && sed -i -E '` + cdromDisableSed + `' "$f"; done; ` +
+		`rm -f /etc/apt/sources.list.d/cdrom*.list; `
+	return "set -e; " + disableCdrom +
+		"apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker.io && systemctl enable --now docker"
+}
+
 func (s *Server) hDockerInstall(w http.ResponseWriter, r *http.Request) {
 	if paths.IsSandbox() {
 		writeErr(w, 400, "sandbox", "package install disabled in sandbox")
@@ -1352,14 +1366,17 @@ func (s *Server) hDockerInstall(w http.ResponseWriter, r *http.Request) {
 	}
 	go func() {
 		s.App.Hub.Publish("job", map[string]any{"id": "docker-install", "label": "Installing Docker", "pct": -1})
-		script := "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker.io && systemctl enable --now docker"
-		err := s.App.Exec.SystemEffect(context.Background(), "systemd-run", "--unit=ubunraid-docker-install", "/bin/sh", "-c", script)
+		// --wait makes systemd-run block until the unit finishes, so the
+		// notification below reports the install's real outcome (#9), not
+		// just that the job was launched. --collect cleans the unit up.
+		err := s.App.Exec.SystemEffect(context.Background(), "systemd-run", "--unit=ubunraid-docker-install", "--wait", "--collect",
+			"/bin/sh", "-c", dockerInstallScript())
 		kind := "finished"
 		if err != nil {
 			kind = "error"
 			s.App.AddNotification("error", "system", "Docker install failed", err.Error())
 		} else {
-			s.App.AddNotification("info", "system", "Docker install started (background job ubunraid-docker-install)", "")
+			s.App.AddNotification("info", "system", "Docker installed and started", "")
 		}
 		s.App.Hub.Publish("job", map[string]any{"id": "docker-install", "kind": kind})
 	}()
