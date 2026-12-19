@@ -639,11 +639,12 @@ function powerMenuHtml() {
     <button data-act="pl-logout">${icon('log-out')} Log Out</button>`;
 }
 
-function bellHtml() {
+function bellHtml(tasks = '') {
   const list = store.notifications().slice(0, 12);
-  if (!list.length) return `<div class="grp">No notifications</div>`;
+  if (!tasks && !list.length) return `<div class="grp">No notifications</div>`;
   return (
-    list
+    tasks + (list.length
+    ? list
       .map(
         (n) => `<button data-act="notif-open" data-id="${esc(n.id)}" class="notif-b ${n.ack ? 'mute' : ''}" style="gap:.8rem">
         ${icon(levelIcon(n.level))}<span style="flex:1 1 auto;min-width:0">
@@ -655,6 +656,7 @@ function bellHtml() {
       )
       .join('') + `<div class="sep"></div><button data-act="notif-ackall">${icon('check')} Mark all read</button>
       <button data-act="goto-activity">${icon('clock')} Full history</button>`
+    : '')
   );
 }
 
@@ -722,8 +724,48 @@ export function mountChrome() {
   };
   document.addEventListener('click', onDocClick);
 
+  /* live tasks (#7): GUI-started jobs track progress in the bell, never in toasts */
+  const tasks = new Map();
+  const dropTask = (id) => {
+    if (tasks.delete(id)) renderBell();
+  };
+  const onJob = (j) => {
+    if (!j?.id) return;
+    const t = tasks.get(j.id) || { startedAt: Date.now() };
+    Object.assign(t, j);
+    if ((j.pct ?? 0) >= 100 && !t.doneAt) {
+      t.doneAt = Date.now();
+      setTimeout(() => dropTask(j.id), 15000);
+    }
+    tasks.set(j.id, t);
+    renderBell();
+  };
+  const tasksHtml = () => {
+    const list = [...tasks.values()];
+    if (!list.length) return '';
+    const elapsed = (t) => {
+      const s = Math.max(1, Math.round(((t.doneAt || Date.now()) - t.startedAt) / 1000));
+      return s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`;
+    };
+    return (
+      list
+        .map((t) => {
+          const done = (t.pct ?? 0) >= 100;
+          const pct = Math.round(Math.min(100, t.pct || 0));
+          return `<div class="notif-b" style="gap:.8rem;cursor:default">
+            <span style="flex:1 1 auto;min-width:0">
+              <span class="tiny" style="display:block">${esc(t.label || t.id)}</span>
+              <span class="tiny muted" style="display:block">${esc(done ? 'finished' : t.step || 'running')} · ${esc(elapsed(t))}${done ? '' : ` · ${pct}%`}</span>
+            </span>
+            ${done ? `<span class="pill ok">${icon('check')} done</span>` : `<span style="width:5.5rem;flex:0 0 auto"><span class="pbar" style="display:block;height:1rem"><i style="width:${pct}%"></i></span></span>`}
+          </div>`;
+        })
+        .join('') + `<div class="sep"></div>`
+    );
+  };
+
   const renderBell = () => {
-    bellDd.innerHTML = bellHtml();
+    bellDd.innerHTML = bellHtml(tasksHtml());
     const n = store.unacked().length;
     bellCount.hidden = !n;
     bellCount.textContent = n > 99 ? '99+' : String(n);
@@ -750,6 +792,7 @@ export function mountChrome() {
   const u3 = store.on('notif-ack', renderBell);
   const u4 = store.on('conn', onConn);
   const u5 = store.on('parity', renderStrip);
+  const u6 = store.on('job', onJob);
 
   /* search */
   const doSearch = debounce(async (q) => {
@@ -899,7 +942,7 @@ export function mountChrome() {
   }
 
   return () => {
-    [u1, u2, u3, u4, u5].forEach((u) => u());
+    [u1, u2, u3, u4, u5, u6].forEach((u) => u());
     document.removeEventListener('click', onDocClick);
     document.removeEventListener('keydown', onGlobalKey);
     searchEl.removeEventListener('input', onSearch);
