@@ -5,6 +5,7 @@ import * as store from '../store.js';
 import { esc, titleCase, fmtBytes } from '../util.js';
 import { icon, pill, Table, wireActions, dialog, toast, busy, formHtml, readForm, wireForm, confirmDialog } from '../ui.js';
 import { SETTINGS_MENU } from '../router.js';
+import { pref as themePref, set as setThemePref } from '../theme.js';
 
 export const title = (ctx) => (ctx.params.section ? `Settings · ${sectionLabel(ctx.params.section)}` : 'Settings');
 
@@ -114,7 +115,7 @@ const S = {
       set: (x, arr) => ({ ...x, dns: { ...x.dns, servers: arr } }) },
   ],
   display: () => [
-    { k: 'theme', l: 'Theme', t: 'select', opts: [{ v: 'dark', l: 'Dark (only theme shipped)' }, { v: 'light', l: 'Light — coming soon' }, { v: 'azure', l: 'Azure — coming soon' }, { v: 'gray', l: 'Gray — coming soon' }] },
+    { k: 'theme', l: 'Theme', t: 'select', hint: 'Stored on this browser; overrides the browser/device preference live. The power-menu Theme items do the same thing.', opts: [{ v: 'auto', l: 'Follow browser (default)' }, { v: 'light', l: 'Light' }, { v: 'dark', l: 'Dark' }] },
     { k: 'date_format', l: 'Date format', hint: 'strftime, e.g. %b %e %Y %H:%M' },
     { k: 'temperature_unit', l: 'Temperature unit', t: 'seg', opts: [{ v: 'c', l: '°C' }, { v: 'f', l: '°F' }] },
     { k: 'default_page', l: 'Default page', t: 'select', opts: ['Main', 'Shares', 'Docker', 'Activity'].map((p) => ({ v: p, l: p })) },
@@ -268,6 +269,7 @@ export async function mount(ctx, root) {
     return null;
   }
   original = JSON.stringify(value);
+  if (key === 'display' && value) value.theme = themePref(); // #4: theme is client-side, not daemon state
 
   const fields = (S[key] || (() => Object.keys(value).map((k) => ({ k, l: titleCase(k) }))))(value);
 
@@ -341,6 +343,7 @@ export async function mount(ctx, root) {
             store.S.prefs.tempUnit = payload.temperature_unit;
             store.emit('state', { snapshot: store.snap(), hint: 'prefs' });
           }
+          if (key === 'display' && payload.theme) setThemePref(payload.theme); // #4 repaint
           paint();
         } catch (e) {
           toast(`Could not save ${item.label}`, { level: 'err', detail: `${e.message} (${e.code})` });
