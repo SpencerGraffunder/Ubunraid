@@ -41,7 +41,6 @@ function notInstalled() {
       <div class="row" style="justify-content:center">
         <button class="btn" data-act="install-docker">${icon('download')} Install Docker (apt)</button>
         <a class="btn sec" href="#/Settings/docker">Settings</a></div>
-      <div id="install-progress" style="width:min(46rem,90vw)"></div>
     </div></div>`;
 }
 
@@ -130,11 +129,7 @@ export function mount(ctx, root) {
   load();
 
   const jobUnsub = store.on('job', (j) => {
-    const box = root.querySelector('#install-progress');
-    if (box && /^apt-/.test(j.id)) {
-      box.innerHTML = `<div class="pbar"><i style="width:${j.pct}%"></i></div>
-        <p class="tiny muted">${esc(j.label)} — ${esc(j.step)} (${j.pct}%)</p>`;
-    }
+    // progress lives in the bell (#7); this page only refreshes when the install lands
     if (j.pct >= 100 && /^apt-docker/.test(j.id)) setTimeout(load, 400);
   });
   const stateUnsub = store.on('state', () => {
@@ -148,7 +143,7 @@ export function mount(ctx, root) {
   const off = wireActions(root, {
     'install-docker': (t) => busy(t, async () => {
       await api.dockerInstall();
-      toast('apt install docker.io started — watch the progress bar', { level: 'info' });
+      toast('Started installing Docker', { level: 'info', timeout: 4200 });
     }),
     'add-container': () => containerDialog(),
     'show-apps': () => root.querySelector('#app-list')?.scrollIntoView({ behavior: 'smooth' }),
