@@ -25,7 +25,7 @@ export function subnav(ctx) {
 
 export function render(ctx) {
   const key = ctx.params.section;
-  if (!key) return menuHtml();
+  if (!key) return overviewHtml();
   const item = findItem(key);
   if (item?.stub) return stubHtml(item);
   if (item?.href) return `<div class="card"><div class="card-body"><p>See <a href="${item.href}">${esc(item.label)}</a>.</p></div></div>`;
@@ -59,18 +59,33 @@ function findItem(key) {
   return api;
 }
 
+function menuGroupsHtml(cur) {
+  return SETTINGS_MENU.map((g) => `<div class="menu-group">
+    <h4>${esc(g.group)}</h4>
+    <div class="menu-items">${g.items
+      .map((it) => `<a class="menu-item ${it.key === cur ? 'on' : ''}" href="${it.href || `#/Settings/${it.key}`}">
+        ${icon(menuIcon(it.key))}<span>${esc(it.label)}</span>${it.stub ? '<span class="soon">soon</span>' : ''}${it.note ? `<span class="tiny muted">${esc(it.note)}</span>` : ''}</a>`)
+      .join('')}</div></div>`).join('');
+}
+
 function menuHtml(compact = false) {
   const cur = location.hash.split('/')[2]?.split('?')[0] || '';
   return `<div class="card"${compact ? ' style="position:sticky;top:calc(var(--topbar-h) + var(--subnav-h) + 1rem)"' : ''}>
     ${compact ? `<div class="card-head"><h2>${icon('cog')} Settings</h2></div>` : `<div class="card-head"><h2>${icon('cog')} Settings</h2>
       <span class="sep"></span><span class="sub">everything the daemon writes to disk</span></div>`}
     <div class="card-body${compact ? ' tight' : ''}">
-      ${SETTINGS_MENU.map((g) => `<div class="menu-group">
-        <h4>${esc(g.group)}</h4>
-        <div class="menu-items">${g.items
-          .map((it) => `<a class="menu-item ${it.key === cur ? 'on' : ''}" href="${it.href || `#/Settings/${it.key}`}">
-            ${icon(menuIcon(it.key))}<span>${esc(it.label)}</span>${it.stub ? '<span class="soon">soon</span>' : ''}${it.note ? `<span class="tiny muted">${esc(it.note)}</span>` : ''}</a>`)
-          .join('')}</div></div>`).join('')}
+      ${menuGroupsHtml(cur)}
+    </div></div>`;
+}
+
+/* #15: root view is the two-pane shell too — rail + a section-directory pane. No more
+   full-width stacked headings with no navigation affordance; a section is one rail click
+   away and the subnav chips carry navigation when the rail collapses (<1000px). */
+function overviewHtml() {
+  return `<div class="grid settings"><aside>${menuHtml(true)}</aside>
+    <div class="card"><div class="card-head"><h2>${icon('cog')} Settings</h2>
+      <span class="sep"></span><span class="sub">everything the daemon writes to disk — pick a section</span></div>
+      <div class="card-body dir-grid">${menuGroupsHtml('')}</div>
     </div></div>`;
 }
 
