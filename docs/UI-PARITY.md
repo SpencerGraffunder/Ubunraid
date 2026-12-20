@@ -32,7 +32,7 @@ WebUI (Settings, Language stub), User access (Users, User Preferences stub).
 | VMs.page | `#/VMs` | v1 honest stub: capability state, install button (libvirt job), domains table when present, add-VM form disabled with roadmap note (M3) |
 | Apps.page | `#/Apps` | stub page ("community app feed — planned") + search box disabled; keeps nav parity |
 | Activity.page | `#/Activity` | **v1**: event timeline (notifications history), parity timeline chart (bars per run w/ result color), update history placeholder, syslog tail |
-| Tools.page menu | `#/Tools/*` | **v1**: Syslog viewer, System Info (devices/lspci/lsusb/lsmod tables), Docker/VM logs links, New Dev stub, Parity History, Share Info (usage), Apply updates stub, Diagnostics (download tar.gz), Search, Terminal stub, Prohibited ports (from settings), Logs (rotate/delete), Permission manager stub (M2) |
+| Tools.page menu | `#/Tools/*` | **v1**: Syslog viewer, System Info (devices/lspci/lsusb/lsmod tables), Docker/VM logs links, New Dev stub, Parity History, Share Info (usage), Apply updates stub, Diagnostics (download tar.gz), Search, Terminal — **implemented** (`#/Terminal`, xterm.js over `GET /api/terminal/ws`; top-bar terminal icon), Prohibited ports (from settings), Logs (rotate/delete), Permission manager stub (M2) |
 | Login / set-password | `#/login` | **v1**: forced set-root-password screen when unset (same flow as Unraid 7.4.1), explicit unprotected-mode escape hatch w/ persistent warning chip |
 
 ## Visual spec (clone, not copy)

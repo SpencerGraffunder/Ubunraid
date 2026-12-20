@@ -36,6 +36,7 @@ const routes = [
   ['tools-parity', '/?mock=1#/Tools/parity'],
   ['tools-search', '/?mock=1#/Tools/search?q=jelly'],
   ['boot', '/?mock=1#/Boot'],
+  ['terminal', '/?mock=1#/Terminal'],
   ['boot-usb', '/?mock=usb#/Boot'],
   ['main-min', '/?mock=min#/Main'],
   ['login', '/?mock=1#/login'],

@@ -175,6 +175,23 @@ replace; unknown keys rejected). Sections (v1 fields):
 
 Client keeps last snapshot; on gap/`retry` does `GET /api/state`.
 
+## WebSocket — `GET /api/terminal/ws`
+
+Upgrade to a root PTY session (issue #16). Auth via the session cookie like
+REST; Origin must be same-host (CSRF guard — a foreign page's WebSocket has a
+cross-origin `Origin`, which is rejected `403`). Frames:
+
+- server → client: binary = raw PTY output.
+- client → server: binary = keyboard input; text = JSON control
+  `{"t":"resize","cols":N,"rows":N}` (also `{"t":"ping"}` → pong keepalive).
+
+The PTY (bash, login shell, TERM=xterm-256color) lives exactly as long as the
+socket: page close = shell death, plus a 15-minute idle reaper as backstop.
+One shell per connection; there is no attach/reconnect — the client shows a
+Reconnect button that starts a fresh shell. In tests,
+`api.WithTerminalSandbox(true)` swaps the PTY for an echo loop so the wire
+protocol is verifiable without spawning shells.
+
 ## Reserved for M2+ (do NOT build UI flows yet, stub links allowed)
 
 `/api/update*` (OTA), `/api/encript*` (disk encryption), `/api/ap*` (wireless),

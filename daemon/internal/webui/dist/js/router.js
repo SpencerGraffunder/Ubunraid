@@ -24,6 +24,8 @@ const ROUTES = [
   { id: 'Settings', children: true, load: () => import('./pages/settings.js') },
   { id: 'Tools', children: true, load: () => import('./pages/tools.js') },
   { id: 'Boot', load: () => import('./pages/boot.js') },
+  // Not a nav tab — reached from the top-bar terminal icon (issue #16).
+  { id: 'Terminal', load: () => import('./pages/terminal.js') },
   { id: 'login', load: () => import('./pages/login.js'), bare: true },
 ];
 
@@ -32,6 +34,7 @@ export const SETTINGS_MENU = [
   {
     group: 'System',
     items: [
+      { key: 'management', label: 'Management' },
       { key: 'identification', label: 'Identification', api: 'identification' },
       { key: 'display', label: 'Display Settings', api: 'display' },
       { key: 'datetime', label: 'Date & Time', api: 'identification', note: 'folded into Identification' },
@@ -111,7 +114,7 @@ export const TOOLS_MENU = [
       { key: 'diagnostics', label: 'Diagnostics' },
       { key: 'newdev', label: 'New Device', stub: 'M2' },
       { key: 'updates', label: 'Apply Updates', stub: 'M2 — /api/update*' },
-      { key: 'terminal', label: 'Terminal', stub: 'M2 — xterm.js' },
+      { key: 'terminal', label: 'Terminal', href: '#/Terminal' },
       { key: 'perms', label: 'Permissions', stub: 'M2' },
     ],
   },
