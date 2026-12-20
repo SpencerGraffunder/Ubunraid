@@ -92,7 +92,7 @@ async function boot() {
     }
   }
 
-  if (!location.hash || location.hash === '#') history.replaceState(null, '', '#/Main');
+  if (!location.hash || location.hash === '#') history.replaceState(null, '', '#/Dashboard');
 
   if (store.S.me) await afterAuth();
   await startRouter({ outlet: '#outlet', subnav: '#subnav', nav: '#nav', guard, sticky: variant ? { mock: variant === 'rich' ? '1' : variant } : {} });
