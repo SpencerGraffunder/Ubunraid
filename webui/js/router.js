@@ -5,6 +5,7 @@ import { qs, esc } from './util.js';
 /** Top-level nav: identical order & casing to Unraid 7. */
 export const NAV = [
   { id: 'Main', label: 'Main' },
+  { id: 'Pools', label: 'Pools' },
   { id: 'Shares', label: 'Shares' },
   { id: 'Apps', label: 'Apps' },
   { id: 'Docker', label: 'Docker' },
@@ -16,6 +17,7 @@ export const NAV = [
 
 const ROUTES = [
   { id: 'Main', load: () => import('./pages/main.js') },
+  { id: 'Pools', load: () => import('./pages/pools.js') },
   { id: 'Shares', load: () => import('./pages/shares.js') },
   { id: 'Apps', load: () => import('./pages/apps.js') },
   { id: 'Docker', load: () => import('./pages/docker.js') },
