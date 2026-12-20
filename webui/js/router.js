@@ -47,7 +47,7 @@ export const SETTINGS_MENU = [
       { key: 'access', label: 'Management Access', api: 'access' },
       { key: 'smb', label: 'SMB', api: 'smb' },
       { key: 'nfs', label: 'NFS', api: 'nfs' },
-      { key: 'ftp', label: 'FTP', stub: 'M2 — vsftpd settings' },
+      { key: 'ftp', label: 'FTP', api: 'ftp' },
       { key: 'users', label: 'Users', api: 'users' },
     ],
   },

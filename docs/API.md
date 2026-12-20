@@ -123,6 +123,7 @@ replace; unknown keys rejected). Sections (v1 fields):
 - `access`: `{smb:{enabled,workgroup,extras,security:"user" },...}` — SMB and NFS get own sections; `access` holds `{ssh:{enabled,root:"no|prohibit-password"}, web:{port_http:80,port_https:0,https_enabled:false}}`
 - `smb`: `{enabled, workgroup, min_protocol, max_protocol, guest_ok, enable_homes, extras:"raw smb.conf snippet"}`
 - `nfs`: `{enabled, mountd_port, statd_port, locked:false, nfsv3:true, nfsv4:true, security:"sys"}`
+- `ftp`: `{enabled:false, port:21, anonymous:false, anon_write:false, root:"/mnt/user"}` — the daemon owns `/etc/vsftpd.conf` (regenerated on every write; hand edits vanish) and drives the vsftpd unit (enable+restart / disable+stop). Web users double as FTP logins; anonymous sessions land in `root` (the mergerfs share view). Writes to read-only mounts stay refused by the filesystem.
 - `share` (defaults for new shares): `{export, security, cache, enabledisk, include_hidden}`
 - `disk`: `{default_fs:"ext4", spinup_groups, spindown_hours:0, enable_writecache, enable_trim, tcpdump:false, max_open_files}`
 - `syslog`: `{retention_days, rotate_size_mb, remote_syslog:"", syslog_tcp:false}`
@@ -178,7 +179,7 @@ Client keeps last snapshot; on gap/`retry` does `GET /api/state`.
 ## Reserved for M2+ (do NOT build UI flows yet, stub links allowed)
 
 `/api/update*` (OTA), `/api/encript*` (disk encryption), `/api/ap*` (wireless),
-`/api/wol`, `/api/vpn`, `apikey` CRUD, FTP settings writes.
+`/api/wol`, `/api/vpn`, `apikey` CRUD.
 
 ## Implementation status notes (2026-12-10)
 
