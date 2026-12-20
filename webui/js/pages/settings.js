@@ -117,7 +117,7 @@ const S = {
     { k: 'theme', l: 'Theme', t: 'select', opts: [{ v: 'dark', l: 'Dark (only theme shipped)' }, { v: 'light', l: 'Light — coming soon' }, { v: 'azure', l: 'Azure — coming soon' }, { v: 'gray', l: 'Gray — coming soon' }] },
     { k: 'date_format', l: 'Date format', hint: 'strftime, e.g. %b %e %Y %H:%M' },
     { k: 'temperature_unit', l: 'Temperature unit', t: 'seg', opts: [{ v: 'c', l: '°C' }, { v: 'f', l: '°F' }] },
-    { k: 'default_page', l: 'Default page', t: 'select', opts: ['Main', 'Shares', 'Docker', 'Activity'].map((p) => ({ v: p, l: p })) },
+    { k: 'default_page', l: 'Default page', t: 'select', opts: ['Dashboard', 'Main', 'Shares', 'Docker', 'Activity'].map((p) => ({ v: p, l: p })) },
   ],
   access: (v) => [
     { k: 'ssh_enabled', l: 'SSH', t: 'switch', box: 'sshd enabled', get: (x) => x.ssh?.enabled, set: (x, val) => ({ ...x, ssh: { ...x.ssh, enabled: val } }) },

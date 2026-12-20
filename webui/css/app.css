@@ -76,7 +76,8 @@ svg.ic{width:1.5rem;height:1.5rem;fill:none;stroke:currentColor;stroke-width:1.7
 .grid.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .grid.side{grid-template-columns:minmax(0,1fr) 32rem}
 .grid.settings{grid-template-columns:22rem minmax(0,1fr);align-items:start}
-@media (max-width:1000px){.grid.c2,.grid.c3,.grid.side,.grid.settings{grid-template-columns:minmax(0,1fr)}}
+.grid.dash{grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:start}
+@media (max-width:1000px){.grid.c2,.grid.c3,.grid.side,.grid.settings,.grid.dash{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--card);border:1px solid var(--border-soft);border-radius:var(--radius);
   box-shadow:0 1px 3px rgba(0,0,0,.5);overflow:hidden}
 .card+.card{margin-top:1.4rem}

@@ -15,6 +15,10 @@ export const NAV = [
 ];
 
 const ROUTES = [
+  // Dashboard is the default landing page (issue #1): ROUTES[0] is the
+  // fallback route, and it is intentionally absent from NAV — you reach it
+  // by clicking the UBUNRAID wordmark/logo, never a nav-tab label.
+  { id: 'Dashboard', load: () => import('./pages/dashboard.js') },
   { id: 'Main', load: () => import('./pages/main.js') },
   { id: 'Shares', load: () => import('./pages/shares.js') },
   { id: 'Apps', load: () => import('./pages/apps.js') },
@@ -130,10 +134,10 @@ const state = {
 };
 
 export function parseHash(hash = location.hash) {
-  const raw = (hash || '').replace(/^#/, '') || '/Main';
+  const raw = (hash || '').replace(/^#/, '') || '/Dashboard';
   const [pathPart, queryPart = ''] = raw.split('?');
   let segs = pathPart.split('/').filter(Boolean);
-  if (!segs.length) segs = ['Main'];
+  if (!segs.length) segs = ['Dashboard'];
   const seg0 = segs[0].charAt(0).toUpperCase() + segs[0].slice(1);
   const query = { ...state.sticky, ...Object.fromEntries(new URLSearchParams(queryPart)) };
   return { seg0, rest: segs.slice(1), query, path: '/' + segs.join('/') };
