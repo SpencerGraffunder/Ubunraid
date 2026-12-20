@@ -28,6 +28,7 @@ const routes = [
   ['settings', '/?mock=1#/Settings'],
   ['settings-identification', '/?mock=1#/Settings/identification'],
   ['settings-network', '/?mock=1#/Settings/network'],
+  ['settings-ftp', '/?mock=1#/Settings/ftp'],
   ['settings-users', '/?mock=1#/Settings/users'],
   ['settings-notifications', '/?mock=1#/Settings/notifications'],
   ['tools', '/?mock=1#/Tools'],

@@ -134,6 +134,7 @@ func (c *Config) ApplyDefaults() {
 		"access":         `{"ssh":{"enabled":true,"root":"prohibit-password"},"web":{"port_http":80,"port_https":0,"https_enabled":false}}`,
 		"smb":            `{"enabled":true,"workgroup":"WORKGROUP","min_protocol":"","max_protocol":"","guest_ok":true,"enable_homes":false,"extras":""}`,
 		"nfs":            `{"enabled":false,"nfsv3":true,"nfsv4":true,"security":"sys","locked":false}`,
+		"ftp":            `{"enabled":false,"port":21,"anonymous":false,"anon_write":false,"root":"/mnt/user"}`,
 		"share":          `{"export":"auto","security":"public","cache":"prefer"}`,
 		"disk":           `{"default_fs":"ext4","spindown_hours":0,"enable_trim":false}`,
 		"syslog":         `{"retention_days":7,"rotate_size_mb":512,"remote_syslog":"","syslog_tcp":false}`,

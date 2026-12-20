@@ -155,6 +155,13 @@ const S = {
     { k: 'locked', l: 'Lockd', t: 'switch', box: 'enable nlm lock manager' },
     { k: 'security', l: 'Security flavour', t: 'select', opts: ['sys', 'kerb5'] },
   ],
+  ftp: () => [
+    { k: 'enabled', l: 'FTP', t: 'switch', box: 'vsftpd enabled (port closes when off)' },
+    { k: 'port', l: 'Port', t: 'number', min: 1, max: 65535, hint: 'Default 21; the daemon regenerates vsftpd.conf on Apply' },
+    { k: 'anonymous', l: 'Anonymous access', t: 'switch', hint: 'Anonymous sessions land in the root below (share view)' },
+    { k: 'anon_write', l: 'Anonymous uploads', t: 'switch', when: (v) => !!v.anonymous, hint: 'RW shares only — read-only shares stay read-only' },
+    { k: 'root', l: 'FTP root', mono: true, hint: 'Absolute path; /mnt/user is the mergerfs share view, never raw disks' },
+  ],
   share: () => [
     { k: 'export', l: 'Default export', t: 'select', opts: ['auto', 'enabled', 'disabled'] },
     { k: 'security', l: 'Default security', t: 'select', opts: ['public', 'secure', 'private'] },

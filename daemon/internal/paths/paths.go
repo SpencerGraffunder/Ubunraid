@@ -65,6 +65,10 @@ func MountsBase() string     { return P("mnt") }
 func SharesCacheDir() string { return filepath.Join(Run(), "sharesize") }
 
 func SMBSharesFile() string    { return filepath.Join(Etc(), "smb-shares.conf") }
+
+// FTPConfFile: the daemon owns vsftpd's config outright (issue #18) —
+// Settings → FTP regenerates this file, hand edits are expected to vanish.
+func FTPConfFile() string { return P("etc/vsftpd.conf") }
 func NFSExportsFile() string   { return P("etc/exports.d/ubunraid.exports") }
 func SMBIncludeMarker() string { return "include = " + SMBSharesFile() }
 

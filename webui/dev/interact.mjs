@@ -125,9 +125,18 @@ await step('smb toggles + switch widget', async () => {
   await has('#section-host textarea[data-k=extras], #section-host [data-k=min_protocol]');
 });
 await step('stub settings page renders honestly', async () => {
+  await nav('/?mock=1#/Settings/cpupin', 1000);
+  const t = await p.locator('#outlet').textContent();
+  if (!/coming soon|not in v1|stub/i.test(t)) throw new Error('no stub notice: ' + (t || '').slice(0, 80));
+});
+
+await step('ftp settings page is a real form (issue #18)', async () => {
   await nav('/?mock=1#/Settings/ftp', 1000);
   const t = await p.locator('#outlet').textContent();
-  if (!/coming soon|not in v1/i.test(t)) throw new Error('no stub notice: ' + (t || '').slice(0, 80));
+  if (/coming soon|not in v1/i.test(t)) throw new Error('ftp is still a stub');
+  for (const want of ['Anonymous access', 'Port', 'FTP root']) {
+    if (!t.includes(want)) throw new Error('ftp form missing ' + want);
+  }
 });
 
 // 3. tools

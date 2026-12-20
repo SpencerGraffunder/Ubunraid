@@ -1,5 +1,7 @@
 {
  "enabled": false,
- "root": "/mnt",
- "anonymous": false
+ "port": 21,
+ "anonymous": false,
+ "anon_write": false,
+ "root": "/mnt/user"
 }

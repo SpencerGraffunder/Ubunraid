@@ -857,6 +857,15 @@ func (s *Server) applySettingsSideEffects(r *http.Request, sec string, raw []byt
 		}
 		_ = json.Unmarshal(raw, &v)
 		_ = s.App.Mgr.ApplyUSBHardening(ctx, v.Mode == "usb")
+	case "ftp":
+		var v engine.FTPSettings
+		if json.Unmarshal(raw, &v) == nil {
+			if err := s.App.ApplyFTP(ctx, v); err != nil {
+				// config is saved regardless; the failure is surfaced via
+				// the Ubunraid log + the services row, never a silent green.
+				s.App.Log("system", "ftp: "+err.Error())
+			}
+		}
 	}
 }
 
