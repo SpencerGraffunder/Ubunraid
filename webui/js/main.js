@@ -5,6 +5,7 @@ import * as store from './store.js';
 import { startRouter, navigate, parseHash } from './router.js';
 import { mountChrome, toast, icon } from './ui.js';
 import { connectSse, closeSse } from './sse.js';
+import { start as startTheme } from './theme.js';
 
 const urlParams = new URLSearchParams(location.search);
 const hashParams = new URLSearchParams((location.hash.split('?')[1] || ''));
@@ -53,6 +54,7 @@ function showInsecureChip() {
 }
 
 async function boot() {
+  startTheme();
   installSprite();
   const variant = mockVariant();
   if (variant) {
