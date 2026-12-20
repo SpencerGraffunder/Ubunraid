@@ -1,0 +1,27 @@
+{
+  "template": {
+    "name": "Vaultwarden",
+    "repository": "dani-garcia/vaultwarden",
+    "tag": "latest",
+    "registry": "https://hub.docker.com/r/dani-garcia/vaultwarden/",
+    "overview": "Unofficial Bitwarden compatible server written in Rust.",
+    "category": "Tools-Utilities",
+    "webui": "http://[IP]:[PORT:80]/",
+    "support": "https://forums.unraid.net/topic/vaultwarden/",
+    "project": "https://github.com/dani-garcia/vaultwarden",
+    "ports": [{ "container": "80", "host": "8384", "proto": "tcp" }],
+    "paths": [
+      { "target": "/data", "host": "/mnt/array1/vaultwarden/data", "mode": "rw" }
+    ],
+    "vars": [{ "name": "DOMAIN", "value": "" }, { "name": "TZ", "value": "America/New_York" }]
+  },
+  "preset": {
+    "name": "vaultwarden",
+    "image": "dani-garcia/vaultwarden:latest",
+    "restart": "unless-stopped",
+    "ports": "8384:80/tcp",
+    "volumes": "/mnt/array1/vaultwarden/data:/data:rw",
+    "env": "DOMAIN=\nTZ=America/New_York",
+    "webui": "http://[IP]:[PORT:80]/"
+  }
+}

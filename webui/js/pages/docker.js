@@ -218,7 +218,7 @@ function containerDetails(c) {
   </div>`;
 }
 
-function containerDialog(preset) {
+export function containerDialog(preset) {
   const fields = [
     { k: 'name', l: 'Container name', t: 'text', ph: 'my-app' },
     { k: 'image', l: 'Image', t: 'text', ph: 'jellyfin/jellyfin:latest' },

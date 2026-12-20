@@ -426,6 +426,24 @@ const routes = [
   ['GET', /^\/api\/docker\/summary$/, () => (DB.docker.installed ? DB.docker.summary : err(503, 'not_installed', 'Docker is not installed'))],
   ['GET', /^\/api\/docker\/containers$/, () => (DB.docker.installed ? DB.docker.containers : err(503, 'not_installed', 'Docker is not installed'))],
   ['GET', /^\/api\/docker\/apps$/, () => (DB.docker.installed ? DB.docker.apps : err(503, 'not_installed', 'Docker is not installed'))],
+
+  /* apps — Community Applications catalog (issue #3/#14). Filtering mirrors
+     the daemon: every q term must hit name/repo/overview/categories. */
+  ['GET', /^\/api\/apps\/catalog(?:\?(.*))?$/, (m) => {
+    const p = new URLSearchParams(m[1] || '');
+    const q0 = (p.get('q') || '').toLowerCase();
+    const cat = p.get('category') || '';
+    const sort = p.get('sort') || '';
+    const items = DB.apps.feed.items.filter((a) =>
+      (!cat || (a.categories || []).includes(cat)) &&
+      (!q0 || q0.split(/\s+/).every((t) =>
+        `${a.name} ${a.repository} ${a.overview} ${(a.categories || []).join(' ')}`.toLowerCase().includes(t))));
+    const sorted = [...items].sort((a, b) => sort === 'updated' ? b.updated - a.updated
+      : sort === 'name' ? a.name.localeCompare(b.name) : b.downloads - a.downloads);
+    return { info: DB.apps.feed.info, categories: DB.apps.feed.categories, total: items.length, items: sorted.slice(0, 50) };
+  }],
+  ['POST', /^\/api\/apps\/refresh$/, () => ({ ok: true, count: DB.apps.feed.items.length, info: DB.apps.feed.info })],
+  ['GET', /^\/api\/apps\/template(?:\?(.*))?$/, () => clone(DB.apps.template)],
   ['POST', /^\/api\/docker\/install$/, () => {
     if (DB.docker.installed) return err(409, 'already_installed', 'Docker is already installed');
     runJob({ id: 'apt-docker', label: 'apt install docker.io', steps: 9, onDone: () => {
@@ -557,6 +575,8 @@ export async function installMock(variant = 'rich', params = new URLSearchParams
   const dockerSummary = await load('docker-summary.json');
   const dockerContainers = await load('docker-containers.json');
   const dockerApps = await load('docker-apps.json');
+  const appsFeed = await load('apps-feed.json');
+  const appsTemplate = await load('apps-template.json');
   const vm = await load('vm-domains.json');
 
   DB = {
@@ -573,6 +593,7 @@ export async function installMock(variant = 'rich', params = new URLSearchParams
     docker: state.services.docker.installed
       ? { installed: true, summary: clone(dockerSummary), containers: clone(dockerContainers), apps: clone(dockerApps) }
       : { installed: false, summary: null, containers: [], apps: [] },
+    apps: { feed: clone(appsFeed), template: clone(appsTemplate) },
     vm: state.services.vm.installed ? clone(vm) : { installed: false, domains: [] },
     fixtures: { dockerSummary, dockerContainers, dockerApps },
     tempUnit: settings.display?.temperature_unit || 'c',
