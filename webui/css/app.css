@@ -397,3 +397,6 @@ table.kvtable td:first-child{color:var(--fg-alt);width:22rem;font-variant:small-
   .grid{gap:1rem}
 }
 @media print{.topbar,.subnav,.statusstrip,.toasts{display:none}body{background:#fff;color:#000}}
+
+/* hidden must beat author display rules (.btn, cards) — the attribute is the only visibility toggle some components use */
+[hidden] { display: none !important; }

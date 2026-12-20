@@ -98,7 +98,9 @@ func (s *Server) mwAuth(next http.Handler) http.Handler {
 func gzipMw(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") ||
-			strings.HasPrefix(r.URL.Path, "/api/events") {
+			strings.HasPrefix(r.URL.Path, "/api/events") ||
+			strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
+			// WebSocket upgrades need the raw ResponseWriter to Hijack.
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -136,6 +138,7 @@ func (s *Server) routes() {
 
 	m.HandleFunc("GET /api/state", s.hState)
 	m.HandleFunc("GET /api/events", s.hEvents)
+	m.HandleFunc("GET /api/terminal/ws", s.hTerminalWS)
 	m.HandleFunc("GET /api/devices", s.hDevices)
 
 	m.HandleFunc("POST /api/arrays", s.hArrayCreate)
