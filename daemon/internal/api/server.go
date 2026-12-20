@@ -136,6 +136,9 @@ func (s *Server) routes() {
 
 	m.HandleFunc("GET /api/state", s.hState)
 	m.HandleFunc("GET /api/events", s.hEvents)
+	m.HandleFunc("GET /api/apps/catalog", s.hAppsCatalog)
+	m.HandleFunc("POST /api/apps/refresh", s.hAppsRefresh)
+	m.HandleFunc("GET /api/apps/template", s.hAppTemplate)
 	m.HandleFunc("GET /api/devices", s.hDevices)
 
 	m.HandleFunc("POST /api/arrays", s.hArrayCreate)

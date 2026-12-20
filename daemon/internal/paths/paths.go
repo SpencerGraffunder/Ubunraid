@@ -53,6 +53,7 @@ func ContentDir() string           { return filepath.Join(VarLib(), "snapraid") 
 func HistoryFile() string          { return filepath.Join(VarLib(), "history.json") }
 func NotifyFile() string           { return filepath.Join(VarLib(), "notifications.json") }
 func BootCacheBase() string        { return filepath.Join(VarLib(), "bootcache") }
+func AppsFeedCacheFile() string    { return filepath.Join(VarLib(), "apps-feed.json") }
 
 // MembersBase is the hidden namespace where array member disks mount.
 func MembersBase() string               { return P("mnt/.ubunraid") }

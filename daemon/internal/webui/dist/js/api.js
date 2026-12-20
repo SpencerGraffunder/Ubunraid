@@ -167,6 +167,11 @@ export const dockerInstall = () => http('POST', '/api/docker/install', { body: {
 export const dockerApps = () => http('GET', '/api/docker/apps');
 export const createContainer = (payload) => http('POST', '/api/docker/apps', { body: payload });
 
+/* --------------------------------------------------------------------- apps */
+export const appsCatalog = (params = {}) => http('GET', `/api/apps/catalog${q(params)}`);
+export const appsRefresh = () => http('POST', '/api/apps/refresh', { body: {} });
+export const appTemplate = (params) => http('GET', `/api/apps/template${q(params)}`);
+
 /* ---------------------------------------------------------------------- vm */
 export const vmDomains = () => http('GET', '/api/vm/domains');
 export const vmDomainAction = (name, action) =>

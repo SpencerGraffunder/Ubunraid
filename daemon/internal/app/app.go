@@ -60,6 +60,12 @@ type App struct {
 
 	notifMu    sync.Mutex
 	notifs     []Notification
+
+	caMu      sync.Mutex // apps catalog cache state below (apps.go)
+	caCat     *engine.CACatalog
+	caFetched time.Time
+	caErr     string
+	caBusy    bool
 	notifSeq   int
 	notifDirty bool
 

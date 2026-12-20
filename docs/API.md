@@ -175,6 +175,18 @@ replace; unknown keys rejected). Sections (v1 fields):
 
 Client keeps last snapshot; on gap/`retry` does `GET /api/state`.
 
+## Community Applications — `/api/apps/*` (issue #3 / #14)
+
+| Route | Behavior |
+| --- | --- |
+| `GET /api/apps/catalog?q=&category=&sort=downloads\|updated\|name&limit=&offset=` | Search/browse the CA `applicationFeed.json`. Always served from the daemon's disk cache (`var/lib/ubunraid/apps-feed.json`, 12 h TTL, background refresh when stale, stale-on-error). Plugin entries and `blacklisted`/`deprecated` repositories are filtered exactly as CA filters them. Shape: `{info:{fetched,updated,count,stale,last_error}, categories:[{name,count}], total, items:[{name,repository,overview,categories,downloads,updated,icon,webui,support,project,template}]}`. `503 catalog_unavailable` when nothing is cached and the feed is unreachable. |
+| `POST /api/apps/refresh` | Force a synchronous re-pull. `502 feed_unreachable` keeps serving the cached copy. |
+| `GET /api/apps/template?url=&name=&repository=` | Fetch + parse the app's **author template XML** and return `{template, preset}`. `url` is allowlisted to `https://raw.githubusercontent.com` — the daemon is never a general fetch proxy for feed-supplied URLs. `preset` pre-fills `POST /api/docker/apps`'s review form; nothing installs without that review. |
+
+Feed URL override: `settings.apps.feed_url` in `config.json` (default: the
+canonical CA feed). Icons are NOT proxied — the SPA renders letter tiles so
+`img-src 'self'` CSP holds.
+
 ## Reserved for M2+ (do NOT build UI flows yet, stub links allowed)
 
 `/api/update*` (OTA), `/api/encript*` (disk encryption), `/api/ap*` (wireless),

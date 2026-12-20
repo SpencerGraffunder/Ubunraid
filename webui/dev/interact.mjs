@@ -264,7 +264,11 @@ await step('add container form', async () => {
 });
 
 // 6. activity: notifications + ack
-await nav('/?mock=1#/Activity');
+// mockspeed=0 freezes the parity sim: op completions call notify(), and a
+// completion landing between ack-all and the assert re-lights the badge
+// (the original intermittent FAIL of issue #38 — the product behavior is
+// correct, unacked pushes SHOULD light the badge; the check must not race it).
+await nav('/?mock=1&mockspeed=0#/Activity');
 await step('activity timeline lists events', async () => {
   if (!(await p.locator('#outlet .evt, #outlet .timeline *, #outlet tbody tr').count())) throw new Error('no events');
 });
@@ -276,6 +280,33 @@ await step('bell dropdown + mark all read', async () => {
   await p.waitForTimeout(700);
   const badge = await p.locator('#bell-count').isHidden().catch(() => true);
   if (!badge) throw new Error('badge still visible after ack all');
+});
+
+// 6b. apps: Community Applications browse/search/install-prefill (issue #3/#14)
+await nav('/?mock=1#/Apps', 1800);
+await step('apps: CA feed browse lists apps', async () => {
+  const rows = await p.locator('.apps-tbl tbody tr').count();
+  if (rows < 5) throw new Error('expected >=5 feed rows, got ' + rows);
+});
+await step('apps: search narrows to Vaultwarden', async () => {
+  await p.fill('#apps-q', 'vault');
+  await p.waitForTimeout(900);
+  const rows = await p.locator('.apps-tbl tbody tr').count();
+  const txt = await p.locator('.apps-tbl').innerText().catch(() => '');
+  if (rows !== 1 || !/Vaultwarden/.test(txt)) throw new Error(`search rows=${rows} txt=${txt.slice(0, 60)}`);
+});
+await step('apps: Add container pre-fills the Docker review form', async () => {
+  await p.locator('.apps-tbl tbody tr').first().click();
+  await p.waitForTimeout(500);
+  if (!/Bitwarden/.test(await p.locator('.modal').innerText())) throw new Error('detail dialog missing overview');
+  await p.locator('.modal [data-ok]').click();
+  await p.waitForTimeout(900);
+  const name = await p.locator('.modal [data-k=name]').inputValue().catch(() => '');
+  const image = await p.locator('.modal [data-k=image]').inputValue().catch(() => '');
+  const ports = await p.locator('.modal [data-k=ports]').inputValue().catch(() => '');
+  if (name !== 'vaultwarden' || image !== 'dani-garcia/vaultwarden:latest' || !ports.includes('8384:80'))
+    throw new Error(`preset wrong: name=${name} image=${image} ports=${ports}`);
+  await p.keyboard.press('Escape');
 });
 
 // 7. boot page + usb variant
