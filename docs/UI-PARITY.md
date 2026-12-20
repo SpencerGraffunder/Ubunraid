@@ -8,7 +8,7 @@ look & feel is imitated; fonts are the open-licensed Bitstream Vera set.
 
 ## Top-level navigation (identical order & casing to Unraid 7)
 
-`MAIN · SHARES · APPS · DOCKER · VMs · ACTIVITY · SETTINGS · TOOLS`
+`MAIN · POOLS · SHARES · APPS · DOCKER · VMs · ACTIVITY · SETTINGS · TOOLS`
 right side: search box · notifications bell (count) · ping icon · user/power menu.
 Bottom-left status strip: server identity, load, parity state.
 
@@ -24,6 +24,7 @@ WebUI (Settings, Language stub), User access (Users, User Preferences stub).
 | Unraid page (.page) | Ubunraid route | Status |
 |---|---|---|
 | Main.page / Dashboard.page | `#/Main` | **v1 full**: one card-stack per array: Management Access strip on top; per array: parity management (op dropdown, Start/Stop, status bar w/ progress), disk table (slot, device, model+serial, size, fs, used, avail, temp, last-check history dots, identify LED), Add Array button (the multi-array feature), cache devices table + bootfree toggle, System devices, parity history, log tail |
+| Pools.page (issue #13) | `#/Pools` | **v1**: one card per pool (members with sizes, used/free bar, state pill, cache + mover summary), New Pool → the Add Array wizard, empty state; Edit links through to the array card on #/Main |
 | Shares.page / ShareList / ShareEdit | `#/Shares` | **v1 full**: share table (name, array badge, security, cache, export, comments, usage, open/move/edit/delete) + edit dialog with every Unraid field (export auto/enabled/disabled × split levels replaced by array+cache policy), Add Share |
 | — (Unraid has one array) | `#/Main` "Add Array" wizard | **v1 exclusive feature**: name, pick parity (0–2), pick data disks (any count), pick cache, fs; second array etc. |
 | Flash.*/Boot.* | `#/Boot` | **v1 full**: boot device identity (badge SSD/USB-protected), usage, mode measures list w/ status, config backup/export/import, boot params view |

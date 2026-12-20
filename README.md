@@ -24,7 +24,7 @@ SSE push so pages load instantly even over a slow link.
 
 ## The look
 
-Unraid-style layout, dark or light theme, eight tabs and a login gate — captured from the shipped SPA:
+Unraid-style layout, dark or light theme, nine tabs (incl. POOLS, issue #13) and a login gate — captured from the shipped SPA:
 
 ![Dashboard/main](docs/screenshots/main.png)
 
