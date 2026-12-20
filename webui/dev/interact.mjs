@@ -264,7 +264,11 @@ await step('add container form', async () => {
 });
 
 // 6. activity: notifications + ack
-await nav('/?mock=1#/Activity');
+// mockspeed=0 freezes the parity sim: op completions call notify(), and a
+// completion landing between ack-all and the assert re-lights the badge
+// (the original intermittent FAIL of issue #38 — the product behavior is
+// correct, unacked pushes SHOULD light the badge; the check must not race it).
+await nav('/?mock=1&mockspeed=0#/Activity');
 await step('activity timeline lists events', async () => {
   if (!(await p.locator('#outlet .evt, #outlet .timeline *, #outlet tbody tr').count())) throw new Error('no events');
 });
